@@ -102,7 +102,24 @@ jobs:
       # platform matching this Xcode (iOS 18.1) before anything needs it.
       - name: Download iOS platform for Xcode 16.1
         run: |
-          sudo xcodebuild -downloadPlatform iOS
+          # Run #10 failed here with sudo: "Unable to connect to simulator"
+          # (CoreSimulator is a per-user service; root cannot reach it).
+          # Accept the license, run first launch, then download WITHOUT sudo.
+          sudo xcodebuild -license accept || true
+          xcodebuild -runFirstLaunch || true
+          xcrun simctl list runtimes || true
+          if ! xcodebuild -downloadPlatform iOS -buildVersion 18.1; then
+            echo "iOS 18.1 platform download failed; falling back to Xcode 16.4 (preinstalled iOS platform)"
+            ls -d /Applications/Xcode*.app
+            XCODE164="$(ls -d /Applications/Xcode_16.4*.app 2>/dev/null | sort -V | tail -1)"
+            if [ -z "$XCODE164" ]; then
+              echo "error: no Xcode 16.4 fallback found" >&2
+              exit 1
+            fi
+            sudo xcode-select -s "$XCODE164"
+            xcodebuild -version
+          fi
+          xcrun simctl list runtimes || true
           xcrun --sdk iphoneos --show-sdk-path
 
       - name: Install build tools
