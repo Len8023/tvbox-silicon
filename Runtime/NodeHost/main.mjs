@@ -331,6 +331,7 @@ function sharedSignIns(accounts, layout) {
     // the token is only pushed again when it changes.
     const ucToken = String(accounts.ucToken || '').trim();
     if (ucToken) shares.push({ drive: 'ucToken', route: layout.tokenRoute, value: ucToken, body: value => layout.tokenBody(value, accounts), optional: true });
+    if (ucToken && layout.tokenRoute === '/website/uc/token') shares.push({ drive: 'ucTokenTv', route: '/website/uc-tv/token', value: ucToken, body: value => ({ cookie: value }), optional: true });
     return shares;
 }
 const accountWrites = new Map();
