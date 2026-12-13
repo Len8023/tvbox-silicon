@@ -1785,3 +1785,30 @@
 "This audio needs a request the player cannot make." = "這段音訊需要播放器無法發出的請求。";
 "Ximalaya didn't give this chapter's audio. Try again later." = "喜馬拉雅沒有給出這一章的音訊，請稍後再試。";
 "This chapter is paid on Ximalaya and can't be played here." = "這一章在喜馬拉雅是付費內容，無法在這裡播放。";
+
+// Shared Cookie Vault.
+"Shared Cookie Vault" = "共用 Cookie 保險箱";
+"Sharing" = "共用";
+"Share Cookies Across Subscriptions" = "跨訂閱共用 Cookie";
+"Platforms" = "平台";
+"Not Set" = "未設定";
+"Scan Subscriptions for Cookies" = "掃描訂閱中的 Cookie";
+"Shared cookies saved. Retry the video source." = "共用 Cookie 已儲存，請重試影片來源。";
+"China Mobile Cloud" = "移動雲盤";
+"Delete Shared Cookie" = "刪除共用 Cookie";
+"Label" = "備註";
+"Platform" = "平台";
+"Scan Subscriptions" = "掃描訂閱";
+"No new cookies found in your subscriptions." = "訂閱中沒有發現新的 Cookie。";
+"Import" = "匯入";
+"Fill from Shared" = "從共用庫填入";
+"On, a saved cookie is used by every subscription on its platform, in place of that subscription's own cookie. Off, every subscription keeps its own cookie. Shared cookies stay on this device and are never included in backups or subscription exports." = "開啟後，已儲存的 Cookie 會被該平台的全部訂閱使用，取代訂閱自己的 Cookie；關閉後，各訂閱使用自己的 Cookie。共用 Cookie 僅保存在本機，不會包含在備份或訂閱匯出中。";
+"Reads the cookies your subscriptions already carry for these platforms and offers to save the ones the vault doesn't have yet." = "讀取訂閱中已有的這些平台的 Cookie，並提示儲存保險箱裡還沒有的。";
+"Both the UC cookie and the UC TV token are shared. The token plays UC in original quality on subscriptions without premium." = "UC Cookie 與 UC TV Token 都會共享。Token 可讓無會員的訂閱播 UC 原畫。";
+"Bilibili's login cookies (SESSDATA, bili_jct, DedeUserID)." = "嗶哩嗶哩的登入 Cookie（SESSDATA、bili_jct、DedeUserID）。";
+"Paste the cookie copied from the platform's website. It is stored only on this device." = "貼上從該平台網站複製的 Cookie，僅保存在本機。";
+"Save to Shared" = "存入共用庫";
+"Saved to the shared library." = "已存入共用庫。";
+"Mobile Ticket" = "手機票據";
+"The Quark cookie and its mobile ticket are shared together. The ticket belongs to the cookie; a different cookie needs its own ticket." = "夸克 Cookie 與手機票據一起共用。票據屬於這個 Cookie，換 Cookie 要用對應的票據。";
+"Cookie" = "Cookie";
