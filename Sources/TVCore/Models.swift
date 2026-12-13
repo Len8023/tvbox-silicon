@@ -173,7 +173,7 @@ public struct Site: Identifiable, Codable, Hashable, Sendable {
     }
     func pluginExtension(origin: URL?) throws -> JSONValue? {
         if isBuiltIn { return builtInExtension }
-        guard let origin else { return raw["ext"] }
+        guard let origin else { return SharedCookieStore.overlay(raw["ext"], for: self) }
         func resolve(_ value: JSONValue) throws -> JSONValue {
             switch value {
             case .string(let text) where text.hasPrefix("./") || text.hasPrefix("../") || text.hasPrefix("//"):
@@ -183,7 +183,10 @@ public struct Site: Identifiable, Codable, Hashable, Sendable {
             default: return value
             }
         }
-        return try raw["ext"].map(resolve)
+        // The shared cookie for this site's platform, when one is saved (shared-first); see
+        // `SharedCookieStore.overlay`. The fingerprint in `Subscription.merge` reads this too, so a
+        // changed shared cookie re-keys the merge consistently, never differently per subscription.
+        return try raw["ext"].map(resolve).flatMap { SharedCookieStore.overlay($0, for: self) }
     }
     /// A CatPawOpen bundle (see CatPawOpen), whose config center signs in to drives with its own codes (`CatPawSignIn`).
     public var isCatPawOpen: Bool { raw["catPawOpen"] != nil }
