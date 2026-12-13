@@ -20,6 +20,13 @@ public struct BilibiliAccount: Codable, Equatable, Sendable {
     public init() {}
     public var signedIn: Bool { cookie.contains("SESSDATA=") }
 
+    /// The cookie the app's Bilibili features use: the shared Bilibili cookie when sharing is on
+    /// and one is saved, else this account's own cookie (shared-first).
+    public static var effectiveCookie: String {
+        SharedCookieStore.cookie(for: .bilibili) ?? load().cookie
+    }
+    public static var effectivelySignedIn: Bool { effectiveCookie.contains("SESSDATA=") }
+
     static var fileURL: URL {
         #if os(tvOS)
         // tvOS only permits Caches; `load` restores a purged copy from user defaults.
@@ -172,7 +179,7 @@ extension Bilibili {
     /// What a cast from the phone plays: a video part (aid, with cid when known) or a PGC episode.
     public static func castChannel(aid: Int, cid: Int, episode: Int, in subscription: Subscription?, http: HTTPClient = HTTPClient()) async throws -> Channel {
         let signer = BilibiliSigner.shared
-        let cookie = await signer.cookie(account: BilibiliAccount.load().cookie)
+        let cookie = await signer.cookie(account: BilibiliAccount.effectiveCookie)
         var aid = aid, cid = cid, title = ""
         if episode > 0 {
             let reply = try await signer.json(URL(string: "https://api.bilibili.com/pgc/view/web/season?ep_id=\(episode)")!, cookie: cookie)
@@ -218,7 +225,7 @@ extension Bilibili {
         let keyword = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard cid > 0, !keyword.isEmpty else { return nil }
         let signer = BilibiliSigner.shared
-        let cookie = await signer.cookie(account: BilibiliAccount.load().cookie)
+        let cookie = await signer.cookie(account: BilibiliAccount.effectiveCookie)
         guard let query = try? await signer.sign(["search_type": "video", "keyword": keyword, "page": "1"], cookie: cookie),
               let reply = try? await signer.json(URL(string: "https://api.bilibili.com/x/web-interface/wbi/search/type?" + query)!, cookie: cookie) else { return nil }
         let candidates = (reply["data"]?.object?["result"]?.array ?? []).compactMap { $0.object?["aid"]?.int }.prefix(6)
