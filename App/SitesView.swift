@@ -1187,7 +1187,7 @@ struct SiteView: View {
     @State private var browser = CatalogBrowser()
     @State private var query = ""
     /// The Bilibili login this page loaded with; signing in or out reloads it with the account's lists.
-    @State private var bilibiliLogin = BilibiliAccount.load().cookie
+    @State private var bilibiliLogin = BilibiliAccount.effectiveCookie
     private var initialLoading: Bool { browser.videos.isEmpty && browser.error == nil && (browser.busy || !browser.loaded) }
     private var client: CatalogClient { CatalogClient(site: site, origin: origin, jarURL: jarURL) }
     @State private var requestTask: Task<Void, Never>?
@@ -1227,7 +1227,7 @@ struct SiteView: View {
                                 .accessibilityIdentifier("site.search.submit")
                         }
                         #endif
-                        if site.isBilibili && !isBilibiliSpace && !BilibiliAccount.load().signedIn { BilibiliSignInBanner() }
+                        if site.isBilibili && !isBilibiliSpace && !BilibiliAccount.effectivelySignedIn { BilibiliSignInBanner() }
                         if folder == nil, store.hiddenSources.contains(site, origin: origin) { HiddenSourceBanner(site: site, origin: origin) }
                         // An UP主's space (#256): who they are, Follow, and their uploads by order or their collections.
                         if site.isBilibili, let folder, let mid = BilibiliAPI.creator(category: folder.id) {
@@ -1324,7 +1324,7 @@ struct SiteView: View {
         .screenBackdrop()
         .onAppear {
             guard site.isBilibili, browser.loaded else { return }
-            let login = BilibiliAccount.load().cookie
+            let login = BilibiliAccount.effectiveCookie
             if login != bilibiliLogin { bilibiliLogin = login; query = ""; startRequest { await home(); await browser.loadCategories(client: client) } }
         }
         // An UP主's space names them in its hero; a title over it only repeated it.

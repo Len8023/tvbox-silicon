@@ -2096,3 +2096,29 @@
 "This address is now an LX Music source. Add it again to play music through it." = "This address is now an LX Music source. Add it again to play music through it.";
 "Use This Source" = "Use This Source";
 "“%@” is already added." = "“%@” is already added.";
+
+// Shared Cookie Vault.
+"Shared Cookie Vault" = "Shared Cookie Vault";
+"Sharing" = "Sharing";
+"Share Cookies Across Subscriptions" = "Share Cookies Across Subscriptions";
+"Platforms" = "Platforms";
+"Not Set" = "Not Set";
+"Scan Subscriptions for Cookies" = "Scan Subscriptions for Cookies";
+"Shared cookies saved. Retry the video source." = "Shared cookies saved. Retry the video source.";
+"China Mobile Cloud" = "China Mobile Cloud";
+"Delete Shared Cookie" = "Delete Shared Cookie";
+"Label" = "Label";
+"Platform" = "Platform";
+"Scan Subscriptions" = "Scan Subscriptions";
+"No new cookies found in your subscriptions." = "No new cookies found in your subscriptions.";
+"Import" = "Import";
+"Fill from Shared" = "Fill from Shared";
+"On, a saved cookie is used by every subscription on its platform, in place of that subscription's own cookie. Off, every subscription keeps its own cookie. Shared cookies stay on this device and are never included in backups or subscription exports." = "On, a saved cookie is used by every subscription on its platform, in place of that subscription's own cookie. Off, every subscription keeps its own cookie. Shared cookies stay on this device and are never included in backups or subscription exports.";
+"Reads the cookies your subscriptions already carry for these platforms and offers to save the ones the vault doesn't have yet." = "Reads the cookies your subscriptions already carry for these platforms and offers to save the ones the vault doesn't have yet.";
+"Both the UC cookie and the UC TV token are shared. The token plays UC in original quality on subscriptions without premium." = "Both the UC cookie and the UC TV token are shared. The token plays UC in original quality on subscriptions without premium.";
+"Bilibili's login cookies (SESSDATA, bili_jct, DedeUserID)." = "Bilibili's login cookies (SESSDATA, bili_jct, DedeUserID).";
+"Paste the cookie copied from the platform's website. It is stored only on this device." = "Paste the cookie copied from the platform's website. It is stored only on this device.";
+"Save to Shared" = "Save to Shared";
+"Saved to the shared library." = "Saved to the shared library.";
+"Mobile Ticket" = "Mobile Ticket";
+"The Quark cookie and its mobile ticket are shared together. The ticket belongs to the cookie; a different cookie needs its own ticket." = "The Quark cookie and its mobile ticket are shared together. The ticket belongs to the cookie; a different cookie needs its own ticket.";

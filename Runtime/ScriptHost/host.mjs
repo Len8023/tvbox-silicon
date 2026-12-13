@@ -501,20 +501,28 @@ async function startCatPaw() {
 // The app's cloud-drive sign-ins, for bundles that keep their own and sign in through a config center the app can't
 // show. Bundles of the wexfnw family take a drive's cookie at PUT /website/api/credential/<drive>/cookie as {value}, and
 // the Xunlei sign-in (its device and tokens) as their whole Xunlei config. The catpaw.douer.me bundle (豆儿) takes the
-// cookie at PUT /website/<drive>/cookie as {cookie} (#651). 115's address is its own in each (#1075). Each sign-in
-// passes on once per change in the app, so the bundle's own refreshes of it stay. Keep in step with NodeHost/main.mjs.
+// cookie at PUT /website/<drive>/cookie as {cookie} (#651). 115's address is its own in each (#1075). UC's TV token
+// rides the same way, when the app has one shared: /website/api/credential/uc/token as {value} (wexfnw) or
+// /website/uc/token as {token} (douer). Each sign-in passes on once per change in the app, so the bundle's own refreshes
+// of it stay. Keep in step with NodeHost/main.mjs.
 const sharedDrives = { quark: 'quarkCookie', uc: 'ucCookie', baidu: 'baiduCookie', pan115: 'pan115Cookie' };
 // Drives shared since a bundle's layout was first told apart; a bundle that takes the others may lack these.
 const laterDrives = new Set(['pan115']);
 const cookieRoutes = [
-    { route: drive => `/website/api/credential/${drive}/cookie`, body: value => ({ value }), thunder: true, routes: { pan115: '/website/api/pan115/cookie' } },
-    { route: drive => `/website/${drive}/cookie`, body: value => ({ cookie: value }), routes: { pan115: '/website/115/cookie' } },
+    { route: drive => `/website/api/credential/${drive}/cookie`, body: value => ({ value }), thunder: true, routes: { pan115: '/website/api/pan115/cookie' }, tokenRoute: '/website/api/credential/uc/token', tokenBody: value => ({ value }) },
+    { route: drive => `/website/${drive}/cookie`, body: value => ({ cookie: value }), routes: { pan115: '/website/115/cookie' }, tokenRoute: '/website/uc/token', tokenBody: value => ({ token: value }) },
 ];
 function sharedSignIns(accounts, layout) {
     const shares = Object.entries(sharedDrives)
         .map(([drive, key]) => ({ drive, route: layout.routes?.[drive] ?? layout.route(drive), value: String(accounts[key] || '').trim(), body: layout.body, later: laterDrives.has(drive) }));
     // A bundle from before Xunlei sign-ins lacks this address; the other drives still pass.
     if (layout.thunder) shares.push({ drive: 'thunder', route: '/website/api/thunder/config', value: accounts.xunlei ? JSON.stringify(accounts.xunlei) : '', body: value => ({ value }), optional: true });
+    // UC's TV token, shared with its cookie. No in-tree bundle defines a token-setting address,
+    // so these routes follow the cookie addresses by analogy and need a real bundle to confirm.
+    // Optional: a bundle without that address refuses it and the cookie shares still pass, and
+    // the token is only pushed again when it changes.
+    const ucToken = String(accounts.ucToken || '').trim();
+    if (ucToken) shares.push({ drive: 'ucToken', route: layout.tokenRoute, value: ucToken, body: layout.tokenBody, optional: true });
     return shares;
 }
 let catTakesAccounts = true, catAccountsStamp, catCookieLayout;

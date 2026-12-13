@@ -30,8 +30,7 @@ public final class BilibiliLiveChat: LiveChat, @unchecked Sendable {
 
     private func connect() async {
         let signer = BilibiliSigner.shared
-        let account = BilibiliAccount.load()
-        let cookie = await signer.cookie(account: account.cookie)
+        let cookie = await signer.cookie(account: BilibiliAccount.effectiveCookie)
         guard let query = try? await signer.sign(["id": String(room), "type": "0", "web_location": "444.8"], cookie: cookie),
               let reply = try? await signer.json(URL(string: "https://api.live.bilibili.com/xlive/web-room/v1/index/getDanmuInfo?" + query)!, cookie: cookie),
               let data = reply["data"]?.object, let token = data["token"]?.string else {

@@ -63,14 +63,14 @@ extension Subscription {
 public enum SourceAccounts {
     public static func cookie(_ account: String?) -> String {
         switch account {
-        case "bilibili": BilibiliAccount.load().cookie
+        case "bilibili": BilibiliAccount.effectiveCookie
         case "douyin": DouyinAccount.load().cookie
         default: account.map { SourceAccount.load($0).cookie } ?? ""
         }
     }
     public static func signedIn(_ account: String?) -> Bool {
         switch account {
-        case "bilibili": BilibiliAccount.load().signedIn
+        case "bilibili": BilibiliAccount.effectivelySignedIn
         case "douyin": DouyinAccount.load().signedIn
         default: account.map { SourceAccount.load($0).signedIn } ?? false
         }

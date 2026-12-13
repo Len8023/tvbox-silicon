@@ -35,7 +35,7 @@ actor BaiduFiles {
             configuration.timeoutIntervalForRequest = 20
             return URLSession(configuration: configuration)
         }()
-        self.account = account ?? { ((try? CloudDriveAccounts.load()) ?? CloudDriveAccounts()).baiduCookie ?? "" }
+        self.account = account ?? { CloudDriveAccounts.loadEffective().baiduCookie ?? "" }
         self.wait = wait ?? { try await Task.sleep(for: .seconds($0)) }
     }
 

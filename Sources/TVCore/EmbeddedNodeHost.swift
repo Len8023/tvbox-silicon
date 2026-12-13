@@ -42,7 +42,10 @@ public actor EmbeddedNodeHost {
             "bundle": .string(bundle.path), "api": .string(bundleURL.absoluteString),
             "profile": .string(root.appendingPathComponent("Profiles/" + key).path),
             // Saved Quark/UC/Baidu sign-ins, which bundles with a config center take as their own.
-            "cloudAccounts": .string(CloudDriveAccounts.fileURL.path),
+            // The effective accounts file (shared-first), like the JAR hosts: a saved shared
+            // cookie — and the shared UC TV token — reaches the bundle through `shareAccounts`
+            // in NodeHost/main.mjs, which pushes the file's values to the bundle's config center.
+            "cloudAccounts": .string(SharedCookieStore.pluginAccountsFileURL().path),
             "proxy": Self.systemProxy(), "params": .object(params.mapValues(JSONValue.string)),
         ]
         let body = try JSONEncoder().encode(input)

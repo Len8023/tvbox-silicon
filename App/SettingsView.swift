@@ -498,6 +498,7 @@ struct FormSettingsView: View {
     @Environment(Store.self) private var store
     @Environment(Updates.self) private var updates
     @State private var cloudSummary = ""
+    @State private var sharedCookieSummary = ""
     @State private var bilibiliSummary = ""
     @State private var douyinSummary = ""
     /// The recommended sources that take a sign-in, each with its row's subtitle.
@@ -717,6 +718,7 @@ struct FormSettingsView: View {
                     }
                 }
                 FormLink(symbol: "externaldrive.fill.badge.person.crop", tint: .brown, title: L10n.text("Cloud Drive Accounts"), value: cloudSummary) { CloudDriveView() }
+                FormLink(symbol: "key.fill", tint: .teal, title: L10n.text("Shared Cookie Vault"), value: sharedCookieSummary) { SharedCookieVaultView() }
             }
 
             Section {
@@ -997,7 +999,7 @@ struct FormSettingsView: View {
         #endif
         #endif
         // Refreshed whenever Settings reappears, so a sign-in on the account page shows here.
-        .onAppear { bilibiliSummary = BilibiliAccount.load().summary; douyinSummary = DouyinAccount.load().summary; sourceSignIns = SourceSignIn.all.map { ($0, SourceAccount.load($0.id).summary) }; cloudSummary = CloudProvider.summary() }
+        .onAppear { bilibiliSummary = BilibiliAccount.load().summary; douyinSummary = DouyinAccount.load().summary; sourceSignIns = SourceSignIn.all.map { ($0, SourceAccount.load($0.id).summary) }; cloudSummary = CloudProvider.summary(); sharedCookieSummary = SharedCookieStore.summary }
         .task(id: store.extrasUnlocked) { if store.extrasUnlocked { await ContributorList.shared.check() } }
     }
 
@@ -1922,6 +1924,7 @@ struct TVSettingsView: View {
     @Environment(Store.self) private var store
     @Environment(Updates.self) private var updates
     @State private var cloudSummary = ""
+    @State private var sharedCookieSummary = ""
     @State private var bilibiliSummary = ""
     @State private var douyinSummary = ""
     /// The recommended sources that take a sign-in, each with its row's subtitle.
@@ -1964,6 +1967,7 @@ struct TVSettingsView: View {
                     }
                 }
                 TVSettingsLink(title: L10n.text("Cloud Drive Accounts"), value: cloudSummary) { CloudDriveView() }
+                TVSettingsLink(title: L10n.text("Shared Cookie Vault"), value: sharedCookieSummary) { SharedCookieVaultView() }
             }
             TVSettingsSection(footer: L10n.text("Keeps favorites, Continue Watching, subscriptions, and the sources you pinned, hid or ordered the same on your devices signed in to the same iCloud account. Accounts, passwords and downloads stay on each device.")) {
                 TVSettingsToggle(title: L10n.text("iCloud Sync"), isOn: $syncsWithICloud)
@@ -2018,7 +2022,7 @@ struct TVSettingsView: View {
         }
         .tabTitle(L10n.text("Settings"))
         // Refreshed whenever Settings reappears, so a sign-in on the account page shows here.
-        .onAppear { bilibiliSummary = BilibiliAccount.load().summary; douyinSummary = DouyinAccount.load().summary; sourceSignIns = SourceSignIn.all.map { ($0, SourceAccount.load($0.id).summary) }; cloudSummary = CloudProvider.summary() }
+        .onAppear { bilibiliSummary = BilibiliAccount.load().summary; douyinSummary = DouyinAccount.load().summary; sourceSignIns = SourceSignIn.all.map { ($0, SourceAccount.load($0.id).summary) }; cloudSummary = CloudProvider.summary(); sharedCookieSummary = SharedCookieStore.summary }
         .task(id: store.extrasUnlocked) { if store.extrasUnlocked { await ContributorList.shared.check() } }
     }
 

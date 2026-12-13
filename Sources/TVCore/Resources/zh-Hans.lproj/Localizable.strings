@@ -2096,3 +2096,29 @@
 "This address is now an LX Music source. Add it again to play music through it." = "此地址现在是洛雪音源。重新添加即可通过它播放音乐。";
 "Use This Source" = "使用此音源";
 "“%@” is already added." = "“%@”已添加过。";
+
+// Shared Cookie Vault.
+"Shared Cookie Vault" = "共享 Cookie 保险箱";
+"Sharing" = "共享";
+"Share Cookies Across Subscriptions" = "跨订阅共享 Cookie";
+"Platforms" = "平台";
+"Not Set" = "未设置";
+"Scan Subscriptions for Cookies" = "扫描订阅中的 Cookie";
+"Shared cookies saved. Retry the video source." = "共享 Cookie 已保存，请重试视频源。";
+"China Mobile Cloud" = "移动云盘";
+"Delete Shared Cookie" = "删除共享 Cookie";
+"Label" = "备注";
+"Platform" = "平台";
+"Scan Subscriptions" = "扫描订阅";
+"No new cookies found in your subscriptions." = "订阅中没有发现新的 Cookie。";
+"Import" = "导入";
+"Fill from Shared" = "从共享库填入";
+"On, a saved cookie is used by every subscription on its platform, in place of that subscription's own cookie. Off, every subscription keeps its own cookie. Shared cookies stay on this device and are never included in backups or subscription exports." = "开启后，已保存的 Cookie 会被该平台的全部订阅使用，取代订阅自己的 Cookie；关闭后，各订阅使用自己的 Cookie。共享 Cookie 仅保存在本机，不会包含在备份或订阅导出中。";
+"Reads the cookies your subscriptions already carry for these platforms and offers to save the ones the vault doesn't have yet." = "读取订阅中已有的这些平台的 Cookie，并提示保存保险箱里还没有的。";
+"Both the UC cookie and the UC TV token are shared. The token plays UC in original quality on subscriptions without premium." = "UC Cookie 与 UC TV Token 都会共享。Token 可让无会员的订阅播 UC 原画。";
+"Bilibili's login cookies (SESSDATA, bili_jct, DedeUserID)." = "哔哩哔哩的登录 Cookie（SESSDATA、bili_jct、DedeUserID）。";
+"Paste the cookie copied from the platform's website. It is stored only on this device." = "粘贴从该平台网站复制的 Cookie，仅保存在本机。";
+"Save to Shared" = "存入共享库";
+"Saved to the shared library." = "已存入共享库。";
+"Mobile Ticket" = "手机票据";
+"The Quark cookie and its mobile ticket are shared together. The ticket belongs to the cookie; a different cookie needs its own ticket." = "夸克 Cookie 与手机票据一起共享。票据属于这个 Cookie，换 Cookie 要用对应的票据。";

@@ -45,7 +45,13 @@ public enum BilibiliAPI {
 
     // MARK: Requests
 
-    static var account: BilibiliAccount { BilibiliAccount.load() }
+    // The account the API calls use: its own cookie, unless a shared Bilibili cookie is saved
+    // (shared-first, see `BilibiliAccount.effectiveCookie`).
+    static var account: BilibiliAccount {
+        var account = BilibiliAccount.load()
+        account.cookie = BilibiliAccount.effectiveCookie
+        return account
+    }
     public static var signedIn: Bool { account.signedIn }
     /// The account's CSRF token, which every change to it must carry.
     static func csrf(_ cookie: String) -> String? {

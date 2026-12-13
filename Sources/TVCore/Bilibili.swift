@@ -22,6 +22,13 @@ public struct BilibiliAccount: Codable, Equatable, Sendable {
     public init() {}
     public var signedIn: Bool { cookie.contains("SESSDATA=") }
 
+    /// The cookie the app's Bilibili features use: the shared Bilibili cookie when sharing is on
+    /// and one is saved, else this account's own cookie (shared-first).
+    public static var effectiveCookie: String {
+        SharedCookieStore.cookie(for: .bilibili) ?? load().cookie
+    }
+    public static var effectivelySignedIn: Bool { effectiveCookie.contains("SESSDATA=") }
+
     static var fileURL: URL {
         #if os(tvOS)
         // tvOS only permits Caches; `load` restores a purged copy from user defaults.
