@@ -59,9 +59,12 @@ jobs:
           command -v xcodegen >/dev/null || brew install xcodegen
           command -v mvn >/dev/null || brew install maven
           command -v cmake >/dev/null || brew install cmake
+          command -v autoconf >/dev/null || brew install autoconf
+          command -v automake >/dev/null || brew install automake
           xcodegen --version
           mvn -version | head -1
           cmake --version | head -1
+          autoconf --version | head -1
 
       - name: Set up JDK 19 (Java host build)
         uses: actions/setup-java@v4
