@@ -71,7 +71,7 @@ struct SharedCookieVaultView: View {
                                                         ucToken: platform == .uc ? token : nil,
                                                         quarkTicket: platform == .quark ? token : nil))
                 adding = nil; save()
-            } onDelete: nil
+            } onDelete: { }
         }
         .sheet(isPresented: $scanning) {
             SharedCookieScanView(candidates: candidates) { candidate in
