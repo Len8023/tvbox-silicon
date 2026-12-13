@@ -25,7 +25,7 @@ actor QuarkFiles {
             return URLSession(configuration: configuration)
         }()
         self.account = account ?? {
-            let accounts = (try? CloudDriveAccounts.load()) ?? CloudDriveAccounts()
+            let accounts = CloudDriveAccounts.loadEffective()
             return service == .quark ? accounts.quarkCookie : accounts.ucCookie
         }
     }
