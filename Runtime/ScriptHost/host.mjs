@@ -497,7 +497,7 @@ const sharedDrives = { quark: 'quarkCookie', uc: 'ucCookie', baidu: 'baiduCookie
 const laterDrives = new Set(['pan115']);
 const cookieRoutes = [
     { route: drive => `/website/api/credential/${drive}/cookie`, body: value => ({ value }), thunder: true, routes: { pan115: '/website/api/pan115/cookie' }, tokenRoute: '/website/api/credential/uc/token', tokenBody: value => ({ value }) },
-    { route: drive => `/website/${drive}/cookie`, body: value => ({ cookie: value }), routes: { pan115: '/website/115/cookie' }, tokenRoute: '/website/uc/token', tokenBody: value => ({ cookie: value, token: value }) },
+    { route: drive => `/website/${drive}/cookie`, body: value => ({ cookie: value }), routes: { pan115: '/website/115/cookie' }, tokenRoute: '/website/uc/token', tokenBody: (value, accounts) => ({ cookie: String(accounts.ucCookie || value).trim(), token: value }) },
 ];
 function sharedSignIns(accounts, layout) {
     const shares = Object.entries(sharedDrives)
@@ -509,7 +509,7 @@ function sharedSignIns(accounts, layout) {
     // Optional: a bundle without that address refuses it and the cookie shares still pass, and
     // the token is only pushed again when it changes.
     const ucToken = String(accounts.ucToken || '').trim();
-    if (ucToken) shares.push({ drive: 'ucToken', route: layout.tokenRoute, value: ucToken, body: layout.tokenBody, optional: true });
+    if (ucToken) shares.push({ drive: 'ucToken', route: layout.tokenRoute, value: ucToken, body: value => layout.tokenBody(value, accounts), optional: true });
     return shares;
 }
 let catTakesAccounts = true, catAccountsStamp, catCookieLayout, catAccountsContentDigest;
