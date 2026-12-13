@@ -29,6 +29,7 @@ on:
       - 'Scripts/**'
       - 'Config/**'
       - 'project.yml'
+      - 'TVBox.xcodeproj/**'
       - 'Package.swift'
 
 permissions:
@@ -56,12 +57,10 @@ jobs:
 
       - name: Install build tools
         run: |
-          command -v xcodegen >/dev/null || brew install xcodegen
           command -v mvn >/dev/null || brew install maven
           command -v cmake >/dev/null || brew install cmake
           command -v autoconf >/dev/null || brew install autoconf
           command -v automake >/dev/null || brew install automake
-          xcodegen --version
           mvn -version | head -1
           cmake --version | head -1
           autoconf --version | head -1
@@ -110,8 +109,24 @@ jobs:
           echo "HOST_PYTHON=$HOST_PYTHON"
           Scripts/build-apple-python.sh ios
 
-      - name: Regenerate Xcode project (picks up the new source files)
-        run: xcodegen generate
+      # Do NOT run `xcodegen generate` here. The iOS release flow
+      # (Scripts/testflight-upload.sh) archives the committed TVBox.xcodeproj
+      # directly and never regenerates it, and on this runner xcodegen
+      # rejects the spec with phantom target dependencies
+      # ("${TARGET_BUILD_DIR}/libtvbox_runtime.dylib" and
+      # "${TARGET_BUILD_DIR}/libtvbox_python.dylib" - targets that exist
+      # nowhere in project.yml, the committed project, or git history).
+      # New App/ files must instead be added to the committed project
+      # (see BUILD_REPORT.md, run #2). The step below fails fast if the
+      # committed project is missing any App/ Swift source.
+      - name: Verify committed project lists all App sources
+        run: |
+          missing=0
+          while IFS= read -r f; do
+            base=$(basename "$f")
+            grep -q "$base" TVBox.xcodeproj/project.pbxproj || { echo "missing $base in TVBox.xcodeproj" >&2; missing=1; }
+          done < <(find App -name '*.swift')
+          exit $missing
 
       - name: Archive iOS app (unsigned, Release)
         run: |
