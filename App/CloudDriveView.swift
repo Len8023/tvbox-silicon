@@ -7,6 +7,7 @@ import WebKit
 struct CloudDriveView: View {
     @Environment(Store.self) private var store
     @State private var accounts = CloudDriveAccounts()
+    @State private var shared = (try? SharedCookieStore.load()) ?? SharedCookieStore()
     @State private var login: CloudProvider?
     /// Baidu and Aliyun sign in with a code to scan, as on Apple TV.
     @State private var scan: CloudProvider?
@@ -46,12 +47,50 @@ struct CloudDriveView: View {
                               footer: L10n.text("You can also paste existing credentials. They are stored locally and supplied to the subscription plugins you run. Saving restarts plugin sessions.")) {
                     DisclosureGroup(isExpanded: $showsManual) {
                         WithPerceptionTracking {
-                            SecureField(L10n.text("Quark Cookie"), text: $accounts.quarkCookie)
+                            HStack {
+                                SecureField(L10n.text("Quark Cookie"), text: $accounts.quarkCookie)
+                                if let cookie = shared.cookie(for: .quark) {
+                                    Button(L10n.text("Fill from Shared")) {
+                                        accounts.quarkCookie = cookie
+                                        // The ticket belongs to the cookie: fill the shared ticket with it,
+                                        // or clear the account's ticket when the shared record has none.
+                                        accounts.quarkServiceTicket = shared.quarkTicket()
+                                    }.settingsButton()
+                                }
+                                if !accounts.quarkCookie.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                                    Button(L10n.text("Save to Shared")) {
+                                        saveToShared(platform: .quark, cookie: accounts.quarkCookie, token: accounts.quarkServiceTicket)
+                                    }.settingsButton()
+                                }
+                            }
                             SecureField(L10n.text("Quark Mobile Ticket (optional)"), text: Binding(get: { accounts.quarkServiceTicket ?? "" }, set: { accounts.quarkServiceTicket = $0.isEmpty ? nil : $0 }))
-                            SecureField(L10n.text("UC Cookie"), text: $accounts.ucCookie)
+                            HStack {
+                                SecureField(L10n.text("UC Cookie"), text: $accounts.ucCookie)
+                                if let cookie = shared.cookie(for: .uc) {
+                                    Button(L10n.text("Fill from Shared")) {
+                                        accounts.ucCookie = cookie
+                                        if let token = shared.ucToken() { accounts.ucToken = token }
+                                    }.settingsButton()
+                                }
+                                if !accounts.ucCookie.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                                    Button(L10n.text("Save to Shared")) {
+                                        saveToShared(platform: .uc, cookie: accounts.ucCookie, token: accounts.ucToken)
+                                    }.settingsButton()
+                                }
+                            }
                             SecureField(L10n.text("UC Token (optional)"), text: $accounts.ucToken)
                             SecureField(L10n.text("Aliyun Refresh Token"), text: $accounts.token)
-                            SecureField(L10n.text("Baidu Cookie (BDUSS, STOKEN)"), text: Binding(get: { accounts.baiduCookie ?? "" }, set: { accounts.baiduCookie = $0.isEmpty ? nil : $0 }))
+                            HStack {
+                                SecureField(L10n.text("Baidu Cookie (BDUSS, STOKEN)"), text: Binding(get: { accounts.baiduCookie ?? "" }, set: { accounts.baiduCookie = $0.isEmpty ? nil : $0 }))
+                                if let cookie = shared.cookie(for: .baidu) {
+                                    Button(L10n.text("Fill from Shared")) { accounts.baiduCookie = cookie }.settingsButton()
+                                }
+                                if !(accounts.baiduCookie ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                                    Button(L10n.text("Save to Shared")) {
+                                        saveToShared(platform: .baidu, cookie: accounts.baiduCookie ?? "", token: nil)
+                                    }.settingsButton()
+                                }
+                            }
                             SecureField(L10n.text("115 Cookie (UID, CID, SEID)"), text: Binding(get: { accounts.pan115Cookie ?? "" }, set: { accounts.pan115Cookie = $0.isEmpty ? nil : $0 }))
                             HStack {
                                 Spacer()
@@ -69,7 +108,7 @@ struct CloudDriveView: View {
                 if let notice { Label(notice, systemImage: "checkmark.circle.fill").font(.callout).foregroundStyle(.green) }
                 if let error { Label(error, systemImage: "exclamationmark.triangle.fill").font(.callout).foregroundStyle(Brand.rose) }
             }
-            .task { do { accounts = try CloudDriveAccounts.load() } catch { self.error = error.localizedDescription } }
+            .task { do { accounts = try CloudDriveAccounts.load(); shared = (try? SharedCookieStore.load()) ?? SharedCookieStore() } catch { self.error = error.localizedDescription } }
             .sheet(item: $login) { provider in
                 WithPerceptionTracking {
                     CloudLoginView(provider: provider) { cookie, ticket in
@@ -118,6 +157,28 @@ struct CloudDriveView: View {
                 notice = L10n.text("Accounts saved. Retry the video source.")
             } catch { self.error = error.localizedDescription }
         }
+    }
+    /// Saves the pasted cookie (and the platform's second credential, when its field has one —
+    /// the UC TV token, the Quark mobile ticket) straight into the shared library, so every
+    /// subscription on that platform uses it. Only the shared library is written; the account
+    /// fields above still need "Save Accounts" to persist as the account's own values.
+    private func saveToShared(platform: SharedCookiePlatform, cookie: String, token: String?) {
+        let cookie = cookie.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cookie.isEmpty else { return }
+        let second = token?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let secondValue = (second?.isEmpty == false) ? second : nil
+        do {
+            var store = (try? SharedCookieStore.load()) ?? SharedCookieStore()
+            store.records.removeAll { $0.platform == platform }
+            store.records.append(SharedCookieRecord(platform: platform, cookie: cookie,
+                                                    ucToken: platform == .uc ? secondValue : nil,
+                                                    quarkTicket: platform == .quark ? secondValue : nil))
+            try store.save()
+            shared = store
+            notice = L10n.text("Saved to the shared library.")
+            error = nil
+            Task { await SharedCookieStore.reloadPluginSessions() }
+        } catch { self.error = error.localizedDescription }
     }
 }
 
