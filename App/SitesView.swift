@@ -1145,7 +1145,7 @@ struct SiteView: View {
     #endif
     @State private var query = ""
     /// The Bilibili login this page loaded with; signing in or out reloads it with the account's lists.
-    @State private var bilibiliLogin = BilibiliAccount.load().cookie
+    @State private var bilibiliLogin = BilibiliAccount.effectiveCookie
     private var initialLoading: Bool { browser.videos.isEmpty && browser.error == nil && (browser.busy || !browser.loaded) }
     private var client: CatalogClient { CatalogClient(site: site, origin: origin, jarURL: jarURL) }
     @State private var requestTask: Task<Void, Never>?
@@ -1235,7 +1235,7 @@ struct SiteView: View {
 
     private func refreshBilibiliLogin() {
         guard site.isBilibili, browser.loaded else { return }
-        let login = BilibiliAccount.load().cookie
+        let login = BilibiliAccount.effectiveCookie
         if login != bilibiliLogin {
             bilibiliLogin = login; query = ""
             startRequest { await home(); await browser.loadCategories(client: client) }
@@ -1503,7 +1503,7 @@ struct SiteView: View {
                 .accessibilityIdentifier("site.search.submit")
         }
         #endif
-        if site.isBilibili && !BilibiliAccount.load().signedIn { BilibiliSignInBanner() }
+        if site.isBilibili && !BilibiliAccount.effectivelySignedIn { BilibiliSignInBanner() }
         if !browser.categories.isEmpty { categoryBar }
         else if initialLoading && folder == nil {
             #if os(iOS)
