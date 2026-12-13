@@ -1,0 +1,203 @@
+# Unsigned iOS IPA build for the build13 (iOS16.2-NoJava) tree, branch
+# feat/shared-cookie-build13.
+#
+# How this differs from the MAIN-branch workflow
+# (tvbox-silicon/.github/workflows/build-ios-unsigned.yml — do not copy it):
+#   - No JVM anywhere: no JDK, no Maven, no build-java-host.sh,
+#     no package-apple-runtime.sh. This tree has no embedded JVM
+#     (README: "iOS 不执行 JVM、JAR 或 DEX").
+#   - No committed .xcodeproj. The project is GENERATED from project.yml by
+#     Scripts/generate-ios-project.py (XcodeGen), which is also what
+#     Scripts/prepare-ios-dependencies.py runs.
+#   - Runner is macos-15 with Xcode 16.1 selected, NOT xcode-27.
+#     Evidence: README maintenance env is
+#     "Xcode 16.1 / Swift 6.0.2 / iPhoneOS SDK 18.1"; project.yml sets
+#     SWIFT_VERSION 6.0 and IPHONEOS_DEPLOYMENT_TARGET 16.2; the local
+#     Package.swift pins swift-syntax 600.0.1 "compatible with the Swift 6.0
+#     compiler in Xcode 16.1". The TVBOX_SDK26_1 / TVBOX_SDK27 conditions in
+#     project.yml are SDK-gated and simply compile out on SDK 18.1 — no
+#     iOS 27 API is required. macos-15 carries Xcode 16.0-16.4 (default
+#     16.4) alongside 26.x, so 16.1 is available there.
+#   - The tree's own one-command route is
+#     `python3 Scripts/build-ios-ipa.py --build-number 13`, which archives
+#     AND validates AND publishes to
+#     artifacts/latest/Yingxia-1.8.13-build13-iOS16.2-NoJava-unsigned.ipa.
+#     This workflow instead mirrors the main workflow's manual shape
+#     (archive -> zip Payload -> upload) with the same xcodebuild flags
+#     build-ios-ipa.py uses, and names the artifact file
+#     Yingxia-1.8.23-ios-unsigned.ipa. Consequence: it does NOT run
+#     Scripts/package-ios-ipa.py validation (source snapshots,
+#     icon/player checks, unsigned check). The archive step itself is the
+#     proof the Swift compiles, which is what matters here.
+#
+# AV3A reference sources (Vendor/AV3A/UPSTREAM.md):
+#   All 47 files in Vendor/AV3A/reference/ are ABSENT from this tree.
+#   Scripts/fetch-vendor-dependencies.py aborts without --av3a-archive, and
+#   Scripts/build-apple-ffmpeg.sh also needs those sources via
+#   Scripts/build-ios-av3a.py. The pinned archive is PUBLIC per
+#   Vendor/AV3A/UPSTREAM.md (Dreamello/av3a @ b44b532, codeload tar.gz),
+#   so this workflow downloads it directly in CI and verifies its SHA-256
+#   against the value recorded in UPSTREAM.md. No secret is needed.
+#   (SHA-256 036d238f0e2bbeb43107a25e74dc5ab77b245aa5e8a8d06385df5def2f28dea0,
+#   verified 2026-12-13: codeload URL returns HTTP 200, commit exists.)
+#
+# INFERRED STEP — build/tools/pkgconf:
+#   Scripts/build-ios-libass.sh hard-codes pkg-config to
+#   $PWD/build/tools/pkgconf/bin/pkgconf in its Meson cross file, and no
+#   script in this tree creates that path. Homebrew's pkgconf only puts a
+#   `pkgconf` binary on PATH. This workflow symlinks it into place; if the
+#   maintainer's real build/tools/pkgconf differs, that step needs fixing.
+#
+# Network use beyond GitHub: the dependency scripts download pinned,
+#   SHA-256-checked archives (Vendor/dependency-downloads.json, libass/
+#   freetype/harfbuzz/fribidi git clones at pinned commits, Node 24.5.0
+#   from github.com/capawesome-team, CPython 3.14.10 standalone from
+#   github.com/astral-sh, Meson/Ninja from PyPI, SwiftPM packages).
+# No Apple ID, no signing identity, no App Store Connect key is needed.
+name: Build iOS unsigned IPA (build13 NoJava)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat/shared-cookie-build13]
+    paths:
+      - 'App/**'
+      - 'Sources/**'
+      - 'Runtime/**'
+      - 'Packages/**'
+      - 'project.yml'
+      - 'Package.swift'
+      - 'Package.resolved'
+      - 'Scripts/**'
+      - 'Config/**'
+      # The workflow file itself, so creating/updating it starts a run.
+      - '.github/workflows/**'
+
+permissions:
+  contents: read
+
+jobs:
+  build-ios:
+    runs-on: macos-15
+    timeout-minutes: 360
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Select Xcode 16.1 (fail fast if missing)
+        run: |
+          ls -d /Applications/Xcode*.app
+          XCODE="$(ls -d /Applications/Xcode_16.1*.app 2>/dev/null | sort -V | tail -1)"
+          if [ -z "$XCODE" ]; then
+            echo "error: no Xcode 16.1 found; the build13 tree is maintained against Xcode 16.1 / Swift 6.0.2 / iOS SDK 18.1 (see README.md)" >&2
+            exit 1
+          fi
+          sudo xcode-select -s "$XCODE"
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-path
+
+      - name: Install build tools
+        run: |
+          brew install xcodegen ripgrep pkgconf
+          xcodegen --version
+          rg --version | head -1
+          pkg-config --version
+
+      # Scripts/build-ios-libass.sh hard-codes pkg-config to this path in its
+      # Meson cross file, and no script in the tree creates it. Point it at
+      # Homebrew's pkgconf. (Inferred — see header.)
+      - name: Provide build/tools/pkgconf for libass
+        run: |
+          mkdir -p build/tools/pkgconf/bin
+          ln -sfn "$(brew --prefix)/bin/pkgconf" build/tools/pkgconf/bin/pkgconf
+          build/tools/pkgconf/bin/pkgconf --version
+
+      - name: Cache native dependency builds
+        uses: actions/cache@v4
+        with:
+          path: |
+            build/FFmpeg/cache
+            build/LibASS/cache
+            build/ApplePython
+            build/NativeASR
+            build/SourcePackages
+            ~/Library/Caches/tvbox-nodejs-mobile
+          # Only paths the build13 scripts themselves define. There is no
+          # build/apple-runtime here (no JVM) and no tvbox-ffmpeg /
+          # tvbox-libass cache dirs (FFmpeg uses build/FFmpeg/cache,
+          # libass uses build/LibASS/cache), so main's cache list is NOT reused.
+          key: ios-nojava-deps-v1-${{ hashFiles('Scripts/build-apple-ffmpeg.sh', 'Scripts/build-ios-libass.sh', 'Scripts/build-apple-python.sh', 'Scripts/fetch-node-mobile.sh', 'Scripts/prepare-ios-asr.py', 'Scripts/build-ios-av3a.py', 'Scripts/build-ios-avs.py', 'Scripts/fetch-vendor-dependencies.py', 'Scripts/prepare-ios-dependencies.py', 'Vendor/dependency-downloads.json', 'Vendor/LibASS/dependencies.json') }}
+
+      # AV3A reference source is not distributed in the repo; the pinned
+      # archive is public per Vendor/AV3A/UPSTREAM.md, so download it
+      # directly and verify its SHA-256 before handing it to the prepare
+      # script. Fails loudly here if the archive or hash ever changes.
+      - name: Download pinned AV3A archive (public)
+        run: |
+          curl -L -o /tmp/av3a-pinned-source.tar.gz "https://codeload.github.com/Dreamello/av3a/tar.gz/b44b5321862385a06ad6c427de5791e18f16c16b"
+          echo "036d238f0e2bbeb43107a25e74dc5ab77b245aa5e8a8d06385df5def2f28dea0  /tmp/av3a-pinned-source.tar.gz" | shasum -a 256 -c -
+          echo "AV3A_ARCHIVE=/tmp/av3a-pinned-source.tar.gz" >> "$GITHUB_ENV"
+          echo "AV3A archive downloaded and SHA-256 verified."
+
+      # NoJava dependency preparation: pinned vendor downloads (SHA-256
+      # checked), NodeMobile 24.5.0, Apple Python (CPython 3.14, self-fetched
+      # by Scripts/fetch-build-python.sh), DiscNative, FFmpeg (ios slice
+      # only), libass, offline ASR, SwiftPM resolution, and Xcode project
+      # generation. No JDK/Maven/Java-host/runtime steps exist in this tree.
+      - name: Prepare iOS dependencies (NoJava)
+        env:
+          TVBOX_FFMPEG_SLICES: ios
+        run: |
+          python3 Scripts/prepare-ios-dependencies.py --av3a-archive "$AV3A_ARCHIVE"
+
+      - name: Generate Xcode project
+        run: |
+          python3 Scripts/generate-ios-project.py
+          test -d Yingxia-iOS.xcodeproj
+
+      # Same flags as Scripts/build-ios-ipa.py (which this manual archive
+      # mirrors): Release, generic iOS device, LocalIPA xcconfig,
+      # CURRENT_PROJECT_VERSION=13 (== project.yml), unsigned.
+      # macos-15 arm64 runner => excluded host arch is x86_64, as the
+      # script computes. NODE_MOBILE_DIR matches build-ios-ipa.py's
+      # archive environment.
+      - name: Archive iOS app (unsigned, Release)
+        env:
+          NODE_MOBILE_DIR: ${{ github.workspace }}/build/RuntimeDependencies/NodeMobile
+        run: |
+          xcodebuild archive -project Yingxia-iOS.xcodeproj -scheme TVBox-iOS \
+            -xcconfig Config/LocalIPA.xcconfig \
+            -configuration Release -destination 'generic/platform=iOS' \
+            -derivedDataPath build/DerivedData-iOS16 \
+            -clonedSourcePackagesDirPath build/SourcePackages \
+            -disableAutomaticPackageResolution -skipMacroValidation -parallelizeTargets -jobs 4 \
+            -archivePath build/CI/Yingxia-iOS16.2.xcarchive \
+            CURRENT_PROJECT_VERSION=13 CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO DEVELOPMENT_TEAM= \
+            LOCAL_EXCLUDED_HOST_ARCHS=x86_64 \
+            DEBUG_INFORMATION_FORMAT=dwarf COMPILER_INDEX_STORE_ENABLE=NO \
+            LOCAL_SWIFT_JOBS=4
+
+      - name: Verify the archive
+        run: |
+          APP="build/CI/Yingxia-iOS16.2.xcarchive/Products/Applications/TVBox-iOS.app"
+          test -d "$APP"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Info.plist"
+          ls -lh "$APP"
+
+      - name: Package unsigned IPA
+        run: |
+          mkdir -p build/CI/Payload
+          cp -R "build/CI/Yingxia-iOS16.2.xcarchive/Products/Applications/TVBox-iOS.app" build/CI/Payload/
+          cd build/CI && zip -r -y Yingxia-1.8.23-ios-unsigned.ipa Payload
+          shasum -a 256 Yingxia-1.8.23-ios-unsigned.ipa
+          ls -lh Yingxia-1.8.23-ios-unsigned.ipa
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Yingxia-iOS-unsigned-ipa
+          path: build/CI/Yingxia-1.8.23-ios-unsigned.ipa
+          if-no-files-found: error
