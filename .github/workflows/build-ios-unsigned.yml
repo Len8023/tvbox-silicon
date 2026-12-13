@@ -96,6 +96,15 @@ jobs:
           xcodebuild -version
           xcrun --sdk iphoneos --show-sdk-path
 
+      # Xcode 16.1 on the runner ships WITHOUT the iOS platform installed:
+      # run #9 failed at archive with "iOS 18.1 is not installed. To use
+      # with Xcode, first download and install the platform". Download the
+      # platform matching this Xcode (iOS 18.1) before anything needs it.
+      - name: Download iOS platform for Xcode 16.1
+        run: |
+          sudo xcodebuild -downloadPlatform iOS
+          xcrun --sdk iphoneos --show-sdk-path
+
       - name: Install build tools
         run: |
           brew install xcodegen ripgrep pkgconf
