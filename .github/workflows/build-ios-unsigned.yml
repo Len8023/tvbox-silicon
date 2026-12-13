@@ -176,6 +176,14 @@ jobs:
         run: |
           python3 Scripts/prepare-ios-dependencies.py --av3a-archive "$AV3A_ARCHIVE"
 
+- name: Place TVASR.xcframework where the project expects it
+        run: |
+          if [ ! -d Vendor/NativeASR/TVASR.xcframework ]; then
+            mkdir -p Vendor/NativeASR
+            cp -R build/NativeASR/TVASR.xcframework Vendor/NativeASR/
+          fi
+          test -d Vendor/NativeASR/TVASR.xcframework
+          echo "TVASR.xcframework in place."
       - name: Generate Xcode project
         run: |
           python3 Scripts/generate-ios-project.py
