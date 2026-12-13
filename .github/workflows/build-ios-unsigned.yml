@@ -1,0 +1,143 @@
+# Unsigned iOS IPA build for the shared-Cookie fork.
+#
+# Upstream (lmentor/tvbox-silicon) has no CI: it ships via TestFlight with the
+# author's own Apple Distribution certificate and App Store Connect key
+# (Scripts/testflight-upload.sh), which a fork cannot reuse. This workflow
+# reproduces the release prepare steps from Docs/DEVELOPMENT.md and
+# Scripts/testflight-upload.sh, then archives UNSIGNED
+# (CODE_SIGNING_ALLOWED=NO) and packages the .app into an .ipa artifact.
+# No signing, no Apple ID, no secrets, no release/tag publishing.
+#
+# The app references iOS 27 APIs, so it needs the Xcode 27 / iOS 27 SDK:
+# the job runs on the xcode-27 runner image and fails fast if Xcode 27 is
+# not installed there.
+name: Build iOS unsigned IPA
+
+# Runs when the workflow file is added/changed on the feature branch (the
+# GitHub App cannot create .github/workflows files, so the file is added
+# through the web UI) and on manual dispatch from the Actions tab.
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat/shared-cookie]
+    paths:
+      - '.github/workflows/build-ios-unsigned.yml'
+      - 'App/**'
+      - 'Sources/**'
+      - 'Runtime/**'
+      - 'Packages/**'
+      - 'Scripts/**'
+      - 'Config/**'
+      - 'project.yml'
+      - 'Package.swift'
+
+permissions:
+  contents: read
+
+jobs:
+  build-ios:
+    runs-on: xcode-27
+    timeout-minutes: 360
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Select Xcode 27 (fail fast if missing)
+        run: |
+          ls -d /Applications/Xcode*.app
+          XCODE="$(ls -d /Applications/Xcode_27*.app 2>/dev/null | sort -V | tail -1)"
+          if [ -z "$XCODE" ]; then
+            echo "error: no Xcode 27 found; the app references iOS 27 APIs and needs the iOS 27 SDK" >&2
+            exit 1
+          fi
+          sudo xcode-select -s "$XCODE"
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-path
+
+      - name: Install build tools
+        run: |
+          command -v xcodegen >/dev/null || brew install xcodegen
+          command -v mvn >/dev/null || brew install maven
+          command -v cmake >/dev/null || brew install cmake
+          xcodegen --version
+          mvn -version | head -1
+          cmake --version | head -1
+
+      - name: Set up JDK 19 (Java host build)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '19'
+
+      - name: Cache runtime builds
+        uses: actions/cache@v4
+        with:
+          path: |
+            build/apple-runtime
+            build/apple-python
+            ~/Library/Caches/tvbox-nodejs-mobile
+            ~/Library/Caches/tvbox-ffmpeg
+            ~/Library/Caches/tvbox-libass
+          key: ios-runtime-v1-${{ hashFiles('Scripts/build-apple-jvm.sh', 'Scripts/build-apple-interpreter.sh', 'Scripts/build-apple-native-bindings.sh', 'Scripts/build-apple-libffi.sh', 'Scripts/package-apple-runtime.sh', 'Scripts/build-apple-ffmpeg.sh', 'Scripts/build-apple-libass.sh', 'Scripts/build-apple-python.sh', 'Scripts/build-apple-python-wheels.sh', 'Scripts/fetch-node-mobile.sh', 'Runtime/AppleRuntime/patches/**') }}
+
+      - name: Build Java host
+        run: |
+          Scripts/build-java-host.sh
+          Scripts/sync-apple-javahost.sh iphoneos
+
+      - name: Build Apple runtime (embedded JVM)
+        run: Scripts/package-apple-runtime.sh ios
+
+      - name: Build FFmpeg and libass
+        run: |
+          Scripts/build-apple-ffmpeg.sh
+          Scripts/build-apple-libass.sh
+
+      - name: Build Apple Python
+        run: |
+          if command -v python3.14 >/dev/null; then
+            export HOST_PYTHON="$(command -v python3.14)"
+          elif python3 -c 'import sys; raise SystemExit(0 if sys.version_info[:2] == (3, 14) else 1)' 2>/dev/null; then
+            export HOST_PYTHON="$(command -v python3)"
+          else
+            brew install python@3.14
+            export PATH="/opt/homebrew/opt/python@3.14/bin:$PATH"
+            export HOST_PYTHON="$(command -v python3.14)"
+          fi
+          echo "HOST_PYTHON=$HOST_PYTHON"
+          Scripts/build-apple-python.sh ios
+
+      - name: Regenerate Xcode project (picks up the new source files)
+        run: xcodegen generate
+
+      - name: Archive iOS app (unsigned, Release)
+        run: |
+          xcodebuild archive -project TVBox.xcodeproj -scheme TVBox-iOS \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build/CI-DerivedData \
+            -archivePath build/CI/TVBox-iOS.xcarchive \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Verify the archive
+        run: |
+          APP="build/CI/TVBox-iOS.xcarchive/Products/Applications/TVBox-iOS.app"
+          test -d "$APP"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Info.plist"
+          ls -lh "$APP"
+
+      - name: Package unsigned IPA
+        run: |
+          mkdir -p build/CI/Payload
+          cp -R "build/CI/TVBox-iOS.xcarchive/Products/Applications/TVBox-iOS.app" build/CI/Payload/
+          cd build/CI && zip -r -y Yingxia-1.8.23-ios-unsigned.ipa Payload
+          shasum -a 256 Yingxia-1.8.23-ios-unsigned.ipa
+          ls -lh Yingxia-1.8.23-ios-unsigned.ipa
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Yingxia-iOS-unsigned-ipa
+          path: build/CI/Yingxia-1.8.23-ios-unsigned.ipa
+          if-no-files-found: error
