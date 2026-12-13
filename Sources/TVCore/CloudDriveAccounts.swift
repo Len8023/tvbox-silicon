@@ -11,6 +11,10 @@ public struct CloudDriveAccounts: Codable, Sendable {
     public var token = ""
     /// Baidu Netdisk sign-in cookies, "BDUSS=…; PTOKEN=…; STOKEN=…"; older saves omit it.
     public var baiduCookie: String?
+    /// China Mobile Cloud (139 / 移动云盘) sign-in cookies, as a shared cookie supplies them;
+    /// older saves omit it. There is no native client for this drive: plugins read it from the
+    /// `Cloud-drive` accounts JSON under this key.
+    public var yidongCookie: String?
     /// 115 sign-in cookies, "UID=…; CID=…; SEID=…; KID=…"; older saves omit it.
     public var pan115Cookie: String?
     /// Xunlei's sign-in (`XunleiSignIn`), which CatPawOpen bundles take; older saves omit it.
@@ -87,6 +91,16 @@ public struct CloudDriveAccounts: Codable, Sendable {
         UserDefaults.standard.set(data, forKey: Self.defaultsKey)
         #endif
         NotificationCenter.default.post(name: CloudFiles.drivesChanged, object: nil)
+    }
+    /// The accounts with the shared cookies overlaid, shared-first: a platform with an enabled
+    /// shared record uses that record's cookie instead of the account's own. What the app's own
+    /// drive clients and the plugin hosts read; the account pages keep using `load()`, which is
+    /// the viewer's own sign-ins.
+    public static func loadEffective() -> Self {
+        ((try? load()) ?? Self()).applyingSharedCookies()
+    }
+    public func applyingSharedCookies() -> Self {
+        ((try? SharedCookieStore.load()) ?? SharedCookieStore()).effectiveAccounts(self)
     }
     /// Changes whenever the saved accounts do; empty when nothing is saved.
     public static var revision: String {
