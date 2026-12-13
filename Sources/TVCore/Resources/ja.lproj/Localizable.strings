@@ -1785,3 +1785,30 @@
 "This audio needs a request the player cannot make." = "この音声にはプレーヤーが送れないリクエストが必要です。";
 "Ximalaya didn't give this chapter's audio. Try again later." = "喜馬拉雅からこの章の音声を取得できませんでした。しばらくしてからもう一度お試しください。";
 "This chapter is paid on Ximalaya and can't be played here." = "この章は喜馬拉雅の有料コンテンツのため、ここでは再生できません。";
+
+// Shared Cookie Vault.
+"Shared Cookie Vault" = "共有 Cookie 金庫";
+"Sharing" = "共有";
+"Share Cookies Across Subscriptions" = "サブスクリプション間で Cookie を共有";
+"Platforms" = "プラットフォーム";
+"Not Set" = "未設定";
+"Scan Subscriptions for Cookies" = "サブスクリプションから Cookie をスキャン";
+"Shared cookies saved. Retry the video source." = "共有 Cookie を保存しました。動画ソースを再試行してください。";
+"China Mobile Cloud" = "チャイナモバイルクラウド";
+"Delete Shared Cookie" = "共有 Cookie を削除";
+"Label" = "ラベル";
+"Platform" = "プラットフォーム";
+"Scan Subscriptions" = "サブスクリプションをスキャン";
+"No new cookies found in your subscriptions." = "サブスクリプションに新しい Cookie は見つかりませんでした。";
+"Import" = "インポート";
+"Fill from Shared" = "共有ライブラリから入力";
+"On, a saved cookie is used by every subscription on its platform, in place of that subscription's own cookie. Off, every subscription keeps its own cookie. Shared cookies stay on this device and are never included in backups or subscription exports." = "オンにすると、保存された Cookie がそのプラットフォームのすべてのサブスクリプションで使用され、サブスクリプション独自の Cookie の代わりになります。オフにすると、各サブスクリプションは独自の Cookie を使います。共有 Cookie はこのデバイスにのみ保存され、バックアップやサブスクリプションのエクスポートには含まれません。";
+"Reads the cookies your subscriptions already carry for these platforms and offers to save the ones the vault doesn't have yet." = "サブスクリプションが既に持っているこれらのプラットフォームの Cookie を読み取り、金庫にまだないものを保存するよう提案します。";
+"Both the UC cookie and the UC TV token are shared. The token plays UC in original quality on subscriptions without premium." = "UC Cookie と UC TV Token の両方が共有されます。Token により、プレミアム会員でないサブスクリプションでも UC を原画で再生できます。";
+"Bilibili's login cookies (SESSDATA, bili_jct, DedeUserID)." = "ビリビリのログイン Cookie（SESSDATA、bili_jct、DedeUserID）。";
+"Paste the cookie copied from the platform's website. It is stored only on this device." = "プラットフォームのウェブサイトからコピーした Cookie を貼り付けます。このデバイスにのみ保存されます。";
+"Save to Shared" = "共有ライブラリに保存";
+"Saved to the shared library." = "共有ライブラリに保存しました。";
+"Mobile Ticket" = "モバイルチケット";
+"The Quark cookie and its mobile ticket are shared together. The ticket belongs to the cookie; a different cookie needs its own ticket." = "Quark の Cookie とモバイルチケットは一緒に共有されます。チケットはその Cookie に属します。Cookie を変える場合は対応するチケットが必要です。";
+"Cookie" = "Cookie";
