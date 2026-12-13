@@ -233,7 +233,7 @@ const sharedDrives = { quark: 'quarkCookie', uc: 'ucCookie', baidu: 'baiduCookie
 const laterDrives = new Set(['pan115']);
 const cookieRoutes = [
     { route: drive => `/website/api/credential/${drive}/cookie`, body: value => ({ value }), thunder: true, routes: { pan115: '/website/api/pan115/cookie' }, tokenRoute: '/website/api/credential/uc/token', tokenBody: value => ({ value }) },
-    { route: drive => `/website/${drive}/cookie`, body: value => ({ cookie: value }), routes: { pan115: '/website/115/cookie' }, tokenRoute: '/website/uc/token', tokenBody: value => ({ token: value }) },
+    { route: drive => `/website/${drive}/cookie`, body: value => ({ cookie: value }), routes: { pan115: '/website/115/cookie' }, tokenRoute: '/website/uc/token', tokenBody: value => ({ cookie: value, token: value }) },
 ];
 function sharedSignIns(accounts, layout) {
     const shares = Object.entries(sharedDrives)
