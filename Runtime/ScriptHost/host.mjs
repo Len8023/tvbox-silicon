@@ -485,40 +485,91 @@ async function startCatPaw() {
     }
 }
 // The app's cloud-drive sign-ins, for bundles that keep their own and sign in through a config center the app can't
-// show. Bundles of the wexfnw family take a drive's cookie at PUT /website/api/credential/<drive>/cookie, and the
-// Xunlei sign-in (its device and tokens) as their whole Xunlei config. Each sign-in passes on once per change in the
-// app, so the bundle's own refreshes of it stay. Keep in step with NodeHost/main.mjs.
-const sharedDrives = { quark: 'quarkCookie', uc: 'ucCookie', baidu: 'baiduCookie' };
-function sharedSignIns(accounts) {
+// show. Bundles of the wexfnw family take a drive's cookie at PUT /website/api/credential/<drive>/cookie as {value}, and
+// the Xunlei sign-in (its device and tokens) as their whole Xunlei config. The catpaw.douer.me bundle (豆儿) takes the
+// cookie at PUT /website/<drive>/cookie as {cookie} (#651). 115's address is its own in each (#1075). UC's TV token
+// rides the same way, when the app has one shared: /website/api/credential/uc/token as {value} (wexfnw) or
+// /website/uc/token as {cookie, token} (douer — the douer token endpoint reads body.cookie, not body.token, so
+// sending only {token} would wipe the bundle's own token). Each sign-in passes on once per change in the app, so the
+// bundle's own refreshes of it stay. Keep in step with NodeHost/main.mjs.
+const sharedDrives = { quark: 'quarkCookie', uc: 'ucCookie', baidu: 'baiduCookie', pan115: 'pan115Cookie' };
+// Drives shared since a bundle's layout was first told apart; a bundle that takes the others may lack these.
+const laterDrives = new Set(['pan115']);
+const cookieRoutes = [
+    { route: drive => `/website/api/credential/${drive}/cookie`, body: value => ({ value }), thunder: true, routes: { pan115: '/website/api/pan115/cookie' }, tokenRoute: '/website/api/credential/uc/token', tokenBody: value => ({ value }) },
+    { route: drive => `/website/${drive}/cookie`, body: value => ({ cookie: value }), routes: { pan115: '/website/115/cookie' }, tokenRoute: '/website/uc/token', tokenBody: value => ({ cookie: value, token: value }) },
+];
+function sharedSignIns(accounts, layout) {
     const shares = Object.entries(sharedDrives)
-        .map(([drive, key]) => ({ drive, route: `/website/api/credential/${drive}/cookie`, value: String(accounts[key] || '').trim() }));
+        .map(([drive, key]) => ({ drive, route: layout.routes?.[drive] ?? layout.route(drive), value: String(accounts[key] || '').trim(), body: layout.body, later: laterDrives.has(drive) }));
     // A bundle from before Xunlei sign-ins lacks this address; the other drives still pass.
-    shares.push({ drive: 'thunder', route: '/website/api/thunder/config', value: accounts.xunlei ? JSON.stringify(accounts.xunlei) : '', optional: true });
+    if (layout.thunder) shares.push({ drive: 'thunder', route: '/website/api/thunder/config', value: accounts.xunlei ? JSON.stringify(accounts.xunlei) : '', body: value => ({ value }), optional: true });
+    // UC's TV token, shared with its cookie. No in-tree bundle defines a token-setting address,
+    // so these routes follow the cookie addresses by analogy and need a real bundle to confirm.
+    // Optional: a bundle without that address refuses it and the cookie shares still pass, and
+    // the token is only pushed again when it changes.
+    const ucToken = String(accounts.ucToken || '').trim();
+    if (ucToken) shares.push({ drive: 'ucToken', route: layout.tokenRoute, value: ucToken, body: layout.tokenBody, optional: true });
     return shares;
 }
-let catTakesAccounts = true, catAccountsStamp;
+let catTakesAccounts = true, catAccountsStamp, catCookieLayout, catAccountsContentDigest;
 async function shareCatPawAccounts(port) {
-    if (!input.cloudAccounts || !catTakesAccounts) return;
-    let stamp;
-    try { stamp = fs.statSync(input.cloudAccounts).mtimeMs; } catch { return; }
+    if (!input.cloudAccounts) return;
+    let stamp, raw;
+    try { raw = fs.readFileSync(input.cloudAccounts); stamp = fs.statSync(input.cloudAccounts).mtimeMs; } catch { return; }
+    // A changed file (new cookie values) re-opens a bundle that was written off: the earlier
+    // verdict may have been a bundle that only serves some drives, or a config center that
+    // was not up yet. The stamp gate below still keeps this to one probe per change.
+    const content = crypto.createHash('sha256').update(raw).digest('hex');
+    if (content !== catAccountsContentDigest) {
+        catAccountsContentDigest = content;
+        catTakesAccounts = true;
+    }
+    if (!catTakesAccounts) return;
     if (stamp === catAccountsStamp) return;
     catAccountsStamp = stamp;
-    const accounts = JSON.parse(fs.readFileSync(input.cloudAccounts, 'utf8'));
+    const accounts = JSON.parse(raw.toString('utf8'));
     const givenFile = path.join(profile, 'yingxia-accounts.json');
     let given = {};
     try { given = JSON.parse(fs.readFileSync(givenFile, 'utf8')); } catch { }
     const digest = text => crypto.createHash('sha256').update(text).digest('hex');
     let changed = false;
-    for (const { drive, route, value, optional } of sharedSignIns(accounts)) {
-        if (!value || given[drive] === digest(value)) continue;
-        const response = await fetch(`http://127.0.0.1:${port}${route}`, {
-            method: 'PUT', headers: { 'x-yingxia-host': '1', 'content-type': 'application/json' }, body: JSON.stringify({ value }),
-        });
-        // The config center answers {code: 0}; anything else is a bundle without one.
-        let saved = false;
-        try { saved = response.ok && JSON.parse(await response.text()).code === 0; } catch { }
-        if (!saved) { if (optional) continue; catTakesAccounts = false; break; }
-        given[drive] = digest(value); changed = true; log('CATPAW_ACCOUNT', drive);
+    // The bundle's layout is the first that answers like a config center. A single drive's
+    // 404 does not decide the layout: a bundle may only serve the drives it has sites for,
+    // so a 404 for a drive it lacks must not write the whole bundle off. Only a layout in
+    // which no drive answers at all is not the bundle's.
+    for (const layout of catCookieLayout ? [catCookieLayout] : cookieRoutes) {
+        let identified = false, hardMissing = false, laterMissing = false;
+        for (const { drive, route, value, body, optional, later } of sharedSignIns(accounts, layout)) {
+            if (!value || given[drive] === digest(value)) continue;
+            const response = await fetch(`http://127.0.0.1:${port}${route}`, {
+                method: 'PUT', headers: { 'x-yingxia-host': '1', 'content-type': 'application/json' }, body: JSON.stringify(body(value)),
+            });
+            // The config center answers {code: 0}; a JSON body with any code field is a config
+            // center answering, even when it refuses. Any other answer is a bundle without a
+            // config center at this address.
+            let answer;
+            try { answer = JSON.parse(await response.text()); } catch { }
+            if (response.ok && answer?.code === 0) {
+                catCookieLayout = layout;
+                given[drive] = digest(value); changed = true; identified = true; log('CATPAW_ACCOUNT', drive);
+                continue;
+            }
+            if (answer?.code !== undefined) { identified = true; continue; }
+            if (optional) continue;
+            if (later) { laterMissing = true; continue; }
+            hardMissing = true;
+        }
+        if (identified) break;
+        if (hardMissing) {
+            if (catCookieLayout || layout === cookieRoutes.at(-1)) catTakesAccounts = false;
+            continue;
+        }
+        if (laterMissing) {
+            if (layout === cookieRoutes.at(-1)) break;
+            continue;
+        }
+        break;
     }
     if (changed) writeJSON(givenFile, given);
 }
