@@ -25,7 +25,7 @@ struct SharedCookieVaultView: View {
                     Text(L10n.text("Share Cookies Across Subscriptions"))
                 }
                 .settingsSwitch()
-                .onChange(of: vault.sharingEnabled) { _, _ in save() }
+                .onChange(of: vault.sharingEnabled) { _ in save() } 
             }
             SettingsGroup(title: L10n.text("Platforms")) {
                 ForEach(SharedCookiePlatform.allCases, id: \.self) { platform in
