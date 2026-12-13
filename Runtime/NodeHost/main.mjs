@@ -249,20 +249,32 @@ function sharedSignIns(accounts, layout) {
     return shares;
 }
 async function shareAccounts(instance, accountsFile, profile) {
-    if (!accountsFile || instance.takesAccounts === false) return;
-    let stamp;
-    try { stamp = fs.statSync(accountsFile).mtimeMs; } catch { return; }
+    if (!accountsFile) return;
+    let stamp, raw;
+    try { raw = fs.readFileSync(accountsFile); stamp = fs.statSync(accountsFile).mtimeMs; } catch { return; }
+    // A changed file (new cookie values) re-opens a bundle that was written off: the earlier
+    // verdict may have been a bundle that only serves some drives, or a config center that
+    // was not up yet. The stamp gate below still keeps this to one probe per change.
+    const content = crypto.createHash('sha256').update(raw).digest('hex');
+    if (content !== instance.accountsContentDigest) {
+        instance.accountsContentDigest = content;
+        instance.takesAccounts = true;
+    }
+    if (instance.takesAccounts === false) return;
     if (stamp === instance.accountsStamp) return;
     instance.accountsStamp = stamp;
-    const accounts = JSON.parse(fs.readFileSync(accountsFile, 'utf8'));
+    const accounts = JSON.parse(raw.toString('utf8'));
     const givenFile = `${profile}/yingxia-accounts.json`;
     let given = {};
     try { given = JSON.parse(fs.readFileSync(givenFile, 'utf8')); } catch { }
     const digest = text => crypto.createHash('sha256').update(text).digest('hex');
     let changed = false;
-    // The bundle's layout is the first that takes a cookie; until then each is tried in turn.
+    // The bundle's layout is the first that answers like a config center. A single drive's
+    // 404 does not decide the layout: a bundle may only serve the drives it has sites for,
+    // so a 404 for a drive it lacks must not write the whole bundle off. Only a layout in
+    // which no drive answers at all is not the bundle's.
     for (const layout of instance.cookieLayout ? [instance.cookieLayout] : cookieRoutes) {
-        let missing = false, unsure = false;
+        let identified = false, hardMissing = false, laterMissing = false;
         for (const { drive, route, value, body, optional, later } of sharedSignIns(accounts, layout)) {
             if (!value || given[drive] === digest(value)) continue;
             const { status, text } = await request(`http://127.0.0.1:${instance.port}${route}`,
@@ -271,19 +283,26 @@ async function shareAccounts(instance, accountsFile, profile) {
             // other answer is a bundle without a config center at this address.
             let answer;
             try { answer = JSON.parse(text); } catch { }
-            if (!(status >= 200 && status < 300 && answer?.code === 0)) {
-                if (optional || (status !== 404 && answer?.code !== undefined)) continue;
-                // A later drive missing from a bundle whose layout is known is skipped; before that, it may be the
-                // other layout's, or a bundle without that drive, so the next layout is tried but the bundle keeps
-                // its accounts.
-                if (later) { if (!instance.cookieLayout) unsure = true; continue; }
-                missing = true; break;
+            if (status >= 200 && status < 300 && answer?.code === 0) {
+                instance.cookieLayout = layout;
+                given[drive] = digest(value); changed = true; identified = true; log('CATPAW_ACCOUNT', drive);
+                continue;
             }
-            instance.cookieLayout = layout;
-            given[drive] = digest(value); changed = true; log('CATPAW_ACCOUNT', drive);
+            if (answer?.code !== undefined) { identified = true; continue; }
+            if (optional) continue;
+            if (later) { laterMissing = true; continue; }
+            hardMissing = true;
         }
-        if (!missing && !(unsure && !instance.cookieLayout)) break;
-        if (instance.cookieLayout || layout === cookieRoutes.at(-1)) { if (missing) instance.takesAccounts = false; break; }
+        if (identified) break;
+        if (hardMissing) {
+            if (instance.cookieLayout || layout === cookieRoutes.at(-1)) instance.takesAccounts = false;
+            continue;
+        }
+        if (laterMissing) {
+            if (layout === cookieRoutes.at(-1)) break;
+            continue;
+        }
+        break;
     }
     if (changed) fs.writeFileSync(givenFile, JSON.stringify(given));
 }
