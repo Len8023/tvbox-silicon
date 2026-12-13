@@ -41,10 +41,8 @@ struct SharedCookieVaultView: View {
                     }
                 }
             }
-            SettingsGroup {
+            SettingsGroup(footer: L10n.text("Reads the cookies your subscriptions already carry for these platforms and offers to save the ones the vault doesn't have yet.")) {
                 Button(L10n.text("Scan Subscriptions for Cookies")) { scan() }.settingsButton(prominent: true).disabled(scanning)
-            } footer: {
-                Text(L10n.text("Reads the cookies your subscriptions already carry for these platforms and offers to save the ones the vault doesn't have yet."))
             }
             if let notice { Label(notice, systemImage: "checkmark.circle.fill").font(.callout).foregroundStyle(.green) }
             if let error { Label(error, systemImage: "exclamationmark.triangle.fill").font(.callout).foregroundStyle(Brand.rose) }
