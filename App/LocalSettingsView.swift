@@ -28,6 +28,7 @@ struct LocalSettingsView: View {
                 LocalSettingsCard(symbol: "seal.fill", title: "媒体徽章") { LocalMediaBadgeSettingsView() }
                 LocalSettingsCard(symbol: "shield.lefthalf.filled", title: "去广告") { LocalAdSettingsView() }
                 LocalSettingsCard(symbol: "archivebox", title: "备份迁移") { LocalBackupSettingsView() }
+                LocalSettingsCard(symbol: "key.fill", title: "共享Cookie") { SharedCookieVaultView() }
             }
             .frame(maxWidth: Layout.settingsWidth).padding(16).frame(maxWidth: .infinity)
             .localSettingsTouchResponse()
