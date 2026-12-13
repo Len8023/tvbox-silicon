@@ -197,7 +197,7 @@ public struct Site: Identifiable, Codable, Hashable, Sendable {
         // The shared cookie for this site's platform, when one is saved (shared-first); see
         // `SharedCookieStore.overlay`. The fingerprint in `Subscription.merge` reads this too, so a
         // changed shared cookie re-keys the merge consistently, never differently per subscription.
-        return try raw["ext"].map(resolve).map { SharedCookieStore.overlay($0, for: self) }
+        return try raw["ext"].map(resolve).flatMap { SharedCookieStore.overlay($0, for: self) }
     }
     /// A CatPawOpen bundle (see CatPawOpen), whose config center signs in to drives with its own codes (`CatPawSignIn`).
     public var isCatPawOpen: Bool { raw["catPawOpen"] != nil }

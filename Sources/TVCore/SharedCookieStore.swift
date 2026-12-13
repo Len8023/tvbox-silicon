@@ -291,7 +291,7 @@ public struct SharedCookieStore: Codable, Equatable, Sendable {
     /// effective accounts file instead. `yidong_cookie` is new and no host rewrites it, so it is
     /// set on every runtime.
     public func overlay(_ ext: JSONValue?, for site: Site) -> JSONValue? {
-        guard var fields = ext?.object else { return ext }
+        guard let ext, var fields = ext.object else { return ext }
         guard let platform = SharedCookiePlatform.matching(site: site),
               let cookie = cookie(for: platform) else { return ext }
         if platform == .yidong {
@@ -321,8 +321,9 @@ public struct SharedCookieStore: Codable, Equatable, Sendable {
             guard let platform = SharedCookiePlatform.matching(site: site),
                   found[platform] == nil, cookie(for: platform) == nil,
                   let cookie = Self.cookie(in: site) else { continue }
-            var record = SharedCookieRecord(platform: platform, cookie: cookie,
+            var record = SharedCookieRecord(platform: platform,
                                             label: site.name.isEmpty ? nil : site.name,
+                                            cookie: cookie,
                                             sourceSubscriptionId: address)
             if platform == .uc {
                 let token = Self.extFields(of: site)["uc_token"]?.string?
@@ -354,8 +355,9 @@ public struct SharedCookieStore: Codable, Equatable, Sendable {
 
     /// A site's ext as an object: its own object, or a JSON string parsed as one.
     static func extFields(of site: Site) -> [String: JSONValue] {
-        if let object = site.raw["ext"]?.object { return object }
-        if let text = site.raw["ext"]?.string, text.trimmingCharacters(in: .whitespaces).hasPrefix("{"),
+        guard let ext = site.raw["ext"] else { return [:] }
+        if let object = ext.object { return object }
+        if let text = ext.string, text.trimmingCharacters(in: .whitespaces).hasPrefix("{"),
            let data = text.data(using: .utf8),
            let object = try? JSONDecoder().decode([String: JSONValue].self, from: data) { return object }
         return [:]

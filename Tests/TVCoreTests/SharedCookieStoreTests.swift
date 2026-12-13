@@ -175,23 +175,23 @@ private func site(key: String, name: String, api: String, ext: [String: JSONValu
     let origin = try #require(URL(string: "https://example.com/sub.json"))
     let script = site(key: "quark", name: "夸父", api: "https://example.com/spider.js",
                       ext: ["cookie": .string("__pus=own")])
-    let scriptExt = try #require(store.overlay(script.raw["ext"], for: script)?.object)
+    let scriptExt = try #require(store.overlay(script.raw["ext"], for: script).flatMap { $0.object })
     #expect(scriptExt["cookie"]?.string == "__pus=shared")
     let jar = site(key: "quark", name: "夸父", api: "com.example.Spider",
                    ext: ["cookie": .string("__pus=own")])
-    let jarExt = try #require(store.overlay(jar.raw["ext"], for: jar)?.object)
+    let jarExt = try #require(store.overlay(jar.raw["ext"], for: jar).flatMap { $0.object })
     #expect(jarExt["cookie"]?.string == "__pus=own")
     // UC script source: both the cookie and the TV token are replaced with the shared values.
     let ucScript = site(key: "uc", name: "优汐", api: "https://example.com/spider.js",
                         ext: ["uc_cookie": .string("__pus=uc-own"), "uc_token": .string("uc-token-own")])
-    let ucScriptExt = try #require(store.overlay(ucScript.raw["ext"], for: ucScript)?.object)
+    let ucScriptExt = try #require(store.overlay(ucScript.raw["ext"], for: ucScript).flatMap { $0.object })
     #expect(ucScriptExt["uc_cookie"]?.string == "__pus=uc-shared")
     #expect(ucScriptExt["uc_token"]?.string == "uc-token-shared")
     // UC JAR source: both fields stay the site's own; the Java host serves the effective
     // accounts file (with the shared token) for them.
     let ucJar = site(key: "uc", name: "优汐", api: "com.example.UcSpider",
                      ext: ["uc_cookie": .string("__pus=uc-own"), "uc_token": .string("uc-token-own")])
-    let ucJarExt = try #require(store.overlay(ucJar.raw["ext"], for: ucJar)?.object)
+    let ucJarExt = try #require(store.overlay(ucJar.raw["ext"], for: ucJar).flatMap { $0.object })
     #expect(ucJarExt["uc_cookie"]?.string == "__pus=uc-own")
     #expect(ucJarExt["uc_token"]?.string == "uc-token-own")
     // The same overlay through `pluginExtension`, which is what the hosts call. `pluginExtension`
@@ -204,11 +204,11 @@ private func site(key: String, name: String, api: String, ext: [String: JSONValu
         else { try? FileManager.default.removeItem(at: storeURL) }
     }
     try store.save()
-    let resolved = try #require(try script.pluginExtension(origin: origin)?.object)
+    let resolved = try #require(try script.pluginExtension(origin: origin).flatMap { $0.object })
     #expect(resolved["cookie"]?.string == "__pus=shared")
     let mobile = site(key: "yidong", name: "移动云盘", api: "com.example.YidongSpider",
                       ext: ["cookie": .string("own-139")])
-    let mobileExt = try #require(store.overlay(mobile.raw["ext"], for: mobile)?.object)
+    let mobileExt = try #require(store.overlay(mobile.raw["ext"], for: mobile).flatMap { $0.object })
     #expect(mobileExt["yidong_cookie"]?.string == "yidong-shared")
     #expect(mobileExt["cookie"]?.string == "own-139")
 }
