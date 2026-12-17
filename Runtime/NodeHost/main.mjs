@@ -317,8 +317,8 @@ const sharedDrives = { quark: 'quarkCookie', uc: 'ucCookie', baidu: 'baiduCookie
 // Drives shared since a bundle's layout was first told apart; a bundle that takes the others may lack these.
 const laterDrives = new Set(['pan115']);
 const cookieRoutes = [
-    { route: drive => `/website/api/credential/${drive}/cookie`, body: value => ({ value }), thunder: true, routes: { pan115: '/website/api/pan115/cookie' }, tokenRoute: '/website/api/credential/uc/token', tokenBody: value => ({ value }) },
-    { route: drive => `/website/${drive}/cookie`, body: value => ({ cookie: value }), routes: { pan115: '/website/115/cookie' }, tokenRoute: '/website/uc/token', tokenBody: (value, accounts) => ({ cookie: String(accounts.ucCookie || value).trim(), token: value }) },
+    { route: drive => `/website/api/credential/${drive}/cookie`, body: (value, accounts, drive) => drive === 'quark' && accounts.quarkServiceTicket ? { value, ticket: accounts.quarkServiceTicket, quarkServiceTicket: accounts.quarkServiceTicket } : { value }, thunder: true, routes: { pan115: '/website/api/pan115/cookie' }, tokenRoute: '/website/api/credential/uc/token', tokenBody: value => ({ value }) },
+    { route: drive => `/website/${drive}/cookie`, body: (value, accounts, drive) => drive === 'quark' && accounts.quarkServiceTicket ? { cookie: value, ticket: accounts.quarkServiceTicket, quarkServiceTicket: accounts.quarkServiceTicket } : { cookie: value }, routes: { pan115: '/website/115/cookie' }, tokenRoute: '/website/uc/token', tokenBody: (value, accounts) => ({ cookie: String(accounts.ucCookie || value).trim(), token: value }) },
 ];
 function sharedSignIns(accounts, layout) {
     const shares = Object.entries(sharedDrives)
@@ -335,7 +335,7 @@ function sharedSignIns(accounts, layout) {
     return shares;
 }
 const accountWrites = new Map();
-async function shareAccounts(instance, accountsFile, profile, signal) {
+async function shareAccounts(instance, accountsFile, profile, signal, force = false) {
     const generation = backupGeneration;
     if (!accountsFile) return false;
     // An updated bundle has a new worker, but retains the same profile. Serialize
@@ -361,17 +361,20 @@ async function shareAccounts(instance, accountsFile, profile, signal) {
             await pending.work.catch(() => {});
             continue;
         }
-        const state = { instance, contents, work: writeAccounts(instance, JSON.parse(contents), profile, generation) };
+        const state = { instance, contents, work: writeAccounts(instance, JSON.parse(contents), profile, generation, force) };
         accountWrites.set(profile, state);
         try { return await state.work; }
         finally { if (accountWrites.get(profile) === state) accountWrites.delete(profile); }
     }
     return false;
 }
-async function writeAccounts(instance, accounts, profile, generation) {
+async function writeAccounts(instance, accounts, profile, generation, force = false) {
     const givenFile = `${profile}/yingxia-accounts.json`;
     let given = {};
     try { given = JSON.parse(fs.readFileSync(givenFile, 'utf8')); } catch { }
+    // A bundle answering 401 may have lost or expired its own copy while the digest here
+    // still matches; forcing re-pushes the same values once instead of trusting the digest.
+    if (force) given = {};
     const digest = text => crypto.createHash('sha256').update(text).digest('hex');
     const signal = AbortSignal.any([instance.controller.signal, AbortSignal.timeout(8_000)]);
     instance.unsupportedAccountRoutes ??= new Set();
@@ -384,11 +387,12 @@ async function writeAccounts(instance, accounts, profile, generation) {
     for (const layout of instance.cookieLayout ? [instance.cookieLayout] : cookieRoutes) {
         let identified = false, hardMissing = false, laterMissing = false;
         for (const { drive, route, value, body, optional, later } of sharedSignIns(accounts, layout)) {
-            if (!value || given[drive] === digest(value) || instance.unsupportedAccountRoutes.has(route)) continue;
+            const givenValue = drive === 'quark' && accounts.quarkServiceTicket ? value + '\n' + accounts.quarkServiceTicket : value;
+            if (!value || given[drive] === digest(givenValue) || instance.unsupportedAccountRoutes.has(route)) continue;
             let answer;
             try {
                 answer = await request(`http://127.0.0.1:${instance.port}${route}`, {
-                    method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body(value)),
+                    method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body(value, accounts, drive)),
                     signal, maximumBytes: 64 * 1024,
                 });
             } catch (error) { if (signal.aborted) break; throw error; }
@@ -397,7 +401,7 @@ async function writeAccounts(instance, accounts, profile, generation) {
             try { const parsed = JSON.parse(answer.text); saved = answer.status >= 200 && answer.status < 300 && parsed.code === 0; code = parsed.code; } catch { }
             if (saved) {
                 instance.cookieLayout = layout;
-                given[drive] = digest(value);
+                given[drive] = digest(givenValue);
                 const temporary = givenFile + '.tmp';
                 try {
                     fs.writeFileSync(temporary, JSON.stringify(given));
@@ -697,7 +701,7 @@ const control = http.createServer(async (req, res) => {
                 return;
             }
             await updateProxy(instance);
-            const syncAccounts = () => shareAccounts(instance, input.cloudAccounts, input.profile, controller.signal)
+            const syncAccounts = force => shareAccounts(instance, input.cloudAccounts, input.profile, controller.signal, force)
                 .catch(error => { log('CATPAW_ACCOUNT', thrownText(error)); return false; });
             const authorized = needsDriveAccounts(params);
             if (authorized) await syncAccounts();
@@ -710,12 +714,12 @@ const control = http.createServer(async (req, res) => {
             try {
                 result = await invoke();
             } catch (error) {
-                if (!browsing || !accountChallenge(error.status, error.message) || !await syncAccounts()) throw error;
+                if ((!browsing && !authorized) || !accountChallenge(error.status, error.message) || !await syncAccounts(true)) throw error;
                 controller.signal.throwIfAborted();
                 reply(await invoke());
                 return;
             }
-            if (browsing && browseChallenge(result.result) && await syncAccounts()) {
+            if ((browsing || authorized) && browseChallenge(result.result) && await syncAccounts(true)) {
                 controller.signal.throwIfAborted();
                 result = await invoke();
             }

@@ -1812,3 +1812,9 @@
 "Mobile Ticket" = "手机票据";
 "The Quark cookie and its mobile ticket are shared together. The ticket belongs to the cookie; a different cookie needs its own ticket." = "夸克 Cookie 与手机票据一起共享。票据属于这个 Cookie，换 Cookie 要用对应的票据。";
 "Cookie" = "Cookie";
+
+"The Quark cookie is incomplete or expired. Sign in to Quark again." = "夸克 Cookie 不完整或已失效，请重新登录夸克。";
+
+"No Mobile Ticket" = "缺少手机票据";
+
+"Quark cookie works, but it has no mobile ticket. Some sources also need the ticket from a Quark sign-in." = "夸克 Cookie 有效，但缺少手机票据。部分源还需要夸克登录时配对的票据。";

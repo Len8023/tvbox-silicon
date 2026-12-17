@@ -47,7 +47,7 @@ struct SharedCookieVaultView: View {
             if let notice { Label(notice, systemImage: "checkmark.circle.fill").font(.callout).foregroundStyle(.green) }
             if let error { Label(error, systemImage: "exclamationmark.triangle.fill").font(.callout).foregroundStyle(Brand.rose) }
         }
-        .task { reload() }
+        .task { reload(); await refreshQuarkRecord() }
         .sheet(item: $editing) { record in
             SharedCookieEditorView(platform: record.platform, label: record.label, cookie: record.cookie,
                                    ucToken: record.ucToken ?? "", quarkTicket: record.quarkTicket ?? "") { label, cookie, token in
@@ -88,8 +88,12 @@ struct SharedCookieVaultView: View {
         if record.platform == .uc, let token = record.ucToken, !token.isEmpty {
             text += " · " + L10n.text("UC TV Token")
         }
-        if record.platform == .quark, let ticket = record.quarkTicket, !ticket.isEmpty {
-            text += " · " + L10n.text("Mobile Ticket")
+        if record.platform == .quark {
+            if let ticket = record.quarkTicket, !ticket.isEmpty {
+                text += " · " + L10n.text("Mobile Ticket")
+            } else {
+                text += " · " + L10n.text("No Mobile Ticket")
+            }
         }
         return text
     }
@@ -124,14 +128,38 @@ struct SharedCookieVaultView: View {
     private func reload() {
         vault = (try? SharedCookieStore.load()) ?? SharedCookieStore()
     }
+    /// A saved Quark cookie goes stale as `__puus` rotates. Validate it and absorb the
+    /// rotated session cookie whenever the vault is opened or saved, so sources sharing it
+    /// do not keep answering HTTP 401. A rejected cookie is reported, not silently shared.
+    private func refreshQuarkRecord() async {
+        guard vault.sharingEnabled,
+              let index = vault.records.firstIndex(where: { $0.platform == .quark && $0.enabled }) else { return }
+        do {
+            let refreshed = try await CloudDriveQRLogin.refreshQuarkCookie(vault.records[index].cookie)
+            if refreshed != vault.records[index].cookie {
+                vault.records[index].cookie = refreshed
+                vault.records[index].updatedAt = Date()
+                try vault.save()
+                await SharedCookieStore.reloadPluginSessions()
+            }
+            if vault.records[index].quarkTicket?.isEmpty != false {
+                notice = L10n.text("Quark cookie works, but it has no mobile ticket. Some sources also need the ticket from a Quark sign-in.")
+            }
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
     private func save() {
         saving = true; notice = nil; error = nil
         Task {
             defer { saving = false }
+            await refreshQuarkRecord()
             do {
                 try vault.save()
                 await SharedCookieStore.reloadPluginSessions()
-                notice = L10n.text("Shared cookies saved. Retry the video source.")
+                if error == nil, notice == nil {
+                    notice = L10n.text("Shared cookies saved. Retry the video source.")
+                }
             } catch { self.error = error.localizedDescription }
         }
     }

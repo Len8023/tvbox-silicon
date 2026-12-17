@@ -117,6 +117,52 @@ public struct CloudDriveQRLogin: Sendable {
         throw TVError.unsupported(L10n.text("Sign-in was approved, but the drive didn't return a login. Try again."))
     }
 
+    /// Validates a saved Quark web cookie against the member endpoint and absorbs the rotated
+    /// `__puus` session cookie Quark returns, the way MarcoMovie's client refreshes before
+    /// playback. A vault cookie is otherwise static: once `__puus` rotates or expires, every
+    /// source sharing it answers HTTP 401 even though the cookie was entered correctly.
+    /// Throws when Quark rejects the cookie, so callers can tell the viewer to sign in again
+    /// instead of silently sharing a dead credential.
+    public static func refreshQuarkCookie(_ cookie: String, session: URLSession = .shared) async throws -> String {
+        var fields: [String: String] = [:]
+        for part in cookie.split(separator: ";") {
+            let piece = part.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard let eq = piece.firstIndex(of: "=") else { continue }
+            let name = String(piece[..<eq]).trimmingCharacters(in: .whitespaces)
+            let value = String(piece[piece.index(after: eq)...]).trimmingCharacters(in: .whitespaces)
+            if !name.isEmpty, !value.isEmpty { fields[name] = value }
+        }
+        guard let pus = fields["__pus"], !pus.isEmpty else {
+            throw TVError.unsupported(L10n.text("The Quark cookie is incomplete or expired. Sign in to Quark again."))
+        }
+        let url = URL(string: "https://drive-pc.quark.cn/1/clouddrive/member?pr=ucpro&fr=pc&uc_param_str=&fetch_subscribe=true&_ch=home&fetch_identity=true")!
+        var info = request(url, .quark)
+        info.setValue(cookie, forHTTPHeaderField: "Cookie")
+        info.setValue("application/json", forHTTPHeaderField: "Accept")
+        let (data, response) = try await session.data(for: info)
+        let http = response as? HTTPURLResponse
+        let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+        let status = (object?["status"] as? NSNumber)?.intValue ?? 0
+        let code = (object?["code"] as? NSNumber)?.intValue ?? -1
+        let member = object?["data"] as? [String: Any]
+        guard http?.statusCode == 200, status == 200, code == 0,
+              member?["member_type"] is String || member?["total_capacity"] is NSNumber else {
+            Diagnostics.shared.record(.warning, "cloud.signin", "quark cookie refresh rejected http=\(http?.statusCode ?? -1) status=\(status) code=\(code)")
+            throw TVError.unsupported(L10n.text("The Quark cookie is incomplete or expired. Sign in to Quark again."))
+        }
+        if let http, let responseURL = http.url {
+            var headers: [String: String] = [:]
+            for (key, value) in http.allHeaderFields { headers[String(describing: key)] = String(describing: value) }
+            for rotated in HTTPCookie.cookies(withResponseHeaderFields: headers, for: responseURL) {
+                // `__pus` is the account identity; a response must never swap in another account.
+                if rotated.name == "__pus", rotated.value != pus { continue }
+                if !rotated.value.isEmpty { fields[rotated.name] = rotated.value }
+            }
+        }
+        let ordered = ["__pus", "__puus"] + fields.keys.filter { $0 != "__pus" && $0 != "__puus" }.sorted()
+        return ordered.compactMap { name in fields[name].map { "\(name)=\($0)" } }.joined(separator: "; ")
+    }
+
     // MARK: Baidu Netdisk
 
     private static func startBaidu() async throws -> CloudDriveQRLogin {

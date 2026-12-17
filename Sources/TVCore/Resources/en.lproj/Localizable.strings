@@ -1812,3 +1812,9 @@
 "Mobile Ticket" = "Mobile Ticket";
 "The Quark cookie and its mobile ticket are shared together. The ticket belongs to the cookie; a different cookie needs its own ticket." = "The Quark cookie and its mobile ticket are shared together. The ticket belongs to the cookie; a different cookie needs its own ticket.";
 "Cookie" = "Cookie";
+
+"The Quark cookie is incomplete or expired. Sign in to Quark again." = "The Quark cookie is incomplete or expired. Sign in to Quark again.";
+
+"No Mobile Ticket" = "No Mobile Ticket";
+
+"Quark cookie works, but it has no mobile ticket. Some sources also need the ticket from a Quark sign-in." = "Quark cookie works, but it has no mobile ticket. Some sources also need the ticket from a Quark sign-in.";

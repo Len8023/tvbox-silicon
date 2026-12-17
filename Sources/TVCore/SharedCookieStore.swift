@@ -236,17 +236,33 @@ public struct SharedCookieStore: Codable, Equatable, Sendable {
     public func effectiveAccounts(_ accounts: CloudDriveAccounts) -> CloudDriveAccounts {
         var effective = accounts
         if let cookie = cookie(for: .quark) {
+            // The ticket belongs to the cookie's account (`__pus` identity), not to the exact
+            // cookie text: a refreshed `__puus` is still the same sign-in. Keep the account's
+            // paired ticket when the shared record has none and both cookies are the same
+            // account; only a different account clears it. Wiping it unconditionally broke
+            // FTY playback for viewers who pasted a cookie into the vault after signing in.
+            let sameAccount = Self.quarkAccountIdentity(cookie) != nil
+                && Self.quarkAccountIdentity(cookie) == Self.quarkAccountIdentity(accounts.quarkCookie)
             effective.quarkCookie = cookie
-            // The ticket belongs to the cookie: a shared cookie never pairs with the
-            // account's ticket. It is the shared ticket when one is saved, else none —
-            // the same rule the "Fill from Shared" button already applies.
-            effective.quarkServiceTicket = quarkTicket()
+            effective.quarkServiceTicket = quarkTicket() ?? (sameAccount ? accounts.quarkServiceTicket : nil)
         }
         if let cookie = cookie(for: .uc) { effective.ucCookie = cookie }
         if let token = ucToken() { effective.ucToken = token }
         if let cookie = cookie(for: .baidu) { effective.baiduCookie = cookie }
         if let cookie = cookie(for: .yidong) { effective.yidongCookie = cookie }
         return effective
+    }
+
+    /// The `__pus` account identity inside a Quark cookie, when present.
+    static func quarkAccountIdentity(_ cookie: String) -> String? {
+        for part in cookie.split(separator: ";") {
+            let piece = part.trimmingCharacters(in: .whitespacesAndNewlines)
+            if piece.hasPrefix("__pus=") {
+                let value = String(piece.dropFirst("__pus=".count)).trimmingCharacters(in: .whitespaces)
+                return value.isEmpty ? nil : value
+            }
+        }
+        return nil
     }
 
     /// The accounts file the plugin hosts read: the effective accounts (shared-first) when any
