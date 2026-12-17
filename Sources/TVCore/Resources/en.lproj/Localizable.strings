@@ -1827,3 +1827,5 @@
 "Phone Sign-In" = "Phone Sign-In";
 
 "China Mobile cookie captured and shared." = "China Mobile cookie captured and shared.";
+
+"On, a saved cookie is used by every subscription on its platform, in place of that subscription's own cookie. Off, every subscription keeps its own cookie. Shared cookies are included when you back up accounts, so keep backup files private: anyone with the file can sign in as you." = "On, a saved cookie is used by every subscription on its platform, in place of that subscription's own cookie. Off, every subscription keeps its own cookie. Shared cookies are included when you back up accounts, so keep backup files private: anyone with the file can sign in as you.";

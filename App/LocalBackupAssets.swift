@@ -63,6 +63,9 @@ enum LocalBackupAssets {
             support("localMediaLibrary", "LocalMediaLibrary", [.localMedia], { !$0.contains("/") && $0.hasSuffix(".json") }),
             support("pushMediaLibrary", "PushMediaLibrary", [.localMedia], { !$0.contains("/") && $0.hasSuffix(".json") }),
             support("cloudAccounts", "com.tvbox.yingxia/CloudDrive", [.accounts], { ["accounts.json", "alist.json"].contains($0) }),
+            // The Shared Cookie Vault (all five platforms, with companion fields).
+            // It holds sign-in cookies, so the backup file itself is a credential.
+            support("sharedCookies", "com.tvbox.yingxia/SharedCookies", [.accounts], { $0 == "shared_cookies.json" }),
             support("bilibili", "com.tvbox.yingxia/Bilibili", [.accounts], { $0 == "account.json" }),
             support("douyin", "com.tvbox.yingxia/Douyin", [.accounts], { $0 == "account.json" }),
             support("telegram", "com.tvbox.yingxia/EmbeddedNode/MediaServices/telegram", [.telegram], { $0 == "session.json" }),
@@ -203,7 +206,7 @@ enum LocalBackupAssets {
                 let archivePath = "assets/" + root.id + "/" + path
                 let target = try safeFile(root: directory, path: archivePath, environment: nil, createParents: true)
                 try copy(source, to: target)
-                if root.id == "telegram" { try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: target.path) }
+                if root.id == "telegram" || root.id == "sharedCookies" { try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: target.path) }
                 let digest = try LocalBackupPackage.digest(file: target)
                 result.append(.init(category: explicitlySelected?[path] ?? category, root: root.id, path: path,
                                     archivePath: archivePath, bytes: digest.bytes, sha256: digest.sha256))
@@ -420,6 +423,14 @@ enum LocalBackupAssets {
             let destination = try safeFile(root: root.url, path: asset.path, environment: environment, createParents: true)
             let source = try safeFile(root: package.directory, path: asset.archivePath, environment: nil)
             let exists = try attributes(destination) != nil
+            // A restored vault replaces the current one outright: merging records
+            // by id would keep stale cookies ahead of the backup's.
+            if asset.root == "sharedCookies" {
+                try copy(source, to: destination, replacing: exists)
+                try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: destination.path)
+                changed(destination)
+                continue
+            }
             let shouldTransform = isIndex(asset) && (asset.root == "localMediaLibrary" || asset.root == "pushMediaLibrary")
             if exists && (!replacing || (asset.root == "fonts" && !categories.contains(.settings) && !exactFiles)) {
                 guard isIndex(asset) else { continue }

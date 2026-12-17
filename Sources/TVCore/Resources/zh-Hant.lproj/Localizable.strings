@@ -1827,3 +1827,5 @@
 "Phone Sign-In" = "手機號登入";
 
 "China Mobile cookie captured and shared." = "移動雲盤 Cookie 已自動擷取並共享。";
+
+"On, a saved cookie is used by every subscription on its platform, in place of that subscription's own cookie. Off, every subscription keeps its own cookie. Shared cookies are included when you back up accounts, so keep backup files private: anyone with the file can sign in as you." = "開啟後，已儲存的 Cookie 會被該平台的全部訂閱使用，取代訂閱自己的 Cookie；關閉後，各訂閱使用自己的 Cookie。共享 Cookie 會包含在帳號備份裡，備份檔案請妥善保管：拿到檔案的人可以冒充你登入。";

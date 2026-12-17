@@ -5,7 +5,7 @@ import TVCore
 /// so the viewer signs in once instead of once per subscription. Shared-first: a saved, enabled
 /// record replaces the subscription's or the account's own cookie for its platform. Off, every
 /// subscription keeps its own cookie (multi-account mode) and the records stay only as quick-fill
-/// candidates. Shared cookies live only on this device and are never included in backups or exports.
+/// candidates. Shared cookies are included in account backups; a backup file therefore contains sign-in cookies and must be kept private.
 struct SharedCookieVaultView: View {
     @Environment(Store.self) private var store
     @State private var vault = (try? SharedCookieStore.load()) ?? SharedCookieStore()
@@ -21,7 +21,7 @@ struct SharedCookieVaultView: View {
     var body: some View {
         SettingsPage(title: L10n.text("Shared Cookie Vault"), symbol: "key.fill") {
             SettingsGroup(title: L10n.text("Sharing"),
-                          footer: L10n.text("On, a saved cookie is used by every subscription on its platform, in place of that subscription's own cookie. Off, every subscription keeps its own cookie. Shared cookies stay on this device and are never included in backups or subscription exports.")) {
+                          footer: L10n.text("On, a saved cookie is used by every subscription on its platform, in place of that subscription's own cookie. Off, every subscription keeps its own cookie. Shared cookies are included when you back up accounts, so keep backup files private: anyone with the file can sign in as you.")) {
                 Toggle(isOn: $vault.sharingEnabled) {
                     Text(L10n.text("Share Cookies Across Subscriptions"))
                 }

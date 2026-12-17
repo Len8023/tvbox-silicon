@@ -422,6 +422,7 @@ import Darwin
             case ("tmdb", "tmdb-choices.json"): _ = try decode([String: TMDBMatchStore.Choice].self)
             case ("models", _) where asset.path.hasSuffix("/manifest.json"): _ = try decode(LocalASRModel.self)
             case ("cloudAccounts", "accounts.json"): _ = try decode(CloudDriveAccounts.self)
+            case ("sharedCookies", "shared_cookies.json"): _ = try decode(SharedCookieStore.self)
             case ("cloudAccounts", "alist.json"): _ = try decode([AListServer].self)
             case ("bilibili", "account.json"): _ = try decode(BilibiliAccount.self)
             case ("douyin", "account.json"): _ = try decode(DouyinAccount.self)
