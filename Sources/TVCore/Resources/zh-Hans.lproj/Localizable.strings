@@ -1818,3 +1818,8 @@
 "No Mobile Ticket" = "缺少手机票据";
 
 "Quark cookie works, but it has no mobile ticket. Some sources also need the ticket from a Quark sign-in." = "夸克 Cookie 有效，但缺少手机票据。部分源还需要夸克登录时配对的票据。";
+"Incomplete Cookie" = "Cookie 不完整";
+"No UC TV Token" = "缺少 UC TV Token";
+"Missing %@" = "缺少 %@";
+"This cookie is missing %@. Copy the full cookie from the platform's website." = "这个 Cookie 缺少 %@，请从该平台网站复制完整的 Cookie。";
+"The Bilibili cookie is expired. Sign in to Bilibili again." = "哔哩哔哩 Cookie 已失效，请重新登录哔哩哔哩。";

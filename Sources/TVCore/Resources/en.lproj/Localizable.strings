@@ -1818,3 +1818,8 @@
 "No Mobile Ticket" = "No Mobile Ticket";
 
 "Quark cookie works, but it has no mobile ticket. Some sources also need the ticket from a Quark sign-in." = "Quark cookie works, but it has no mobile ticket. Some sources also need the ticket from a Quark sign-in.";
+"Incomplete Cookie" = "Incomplete Cookie";
+"No UC TV Token" = "No UC TV Token";
+"Missing %@" = "Missing %@";
+"This cookie is missing %@. Copy the full cookie from the platform's website." = "This cookie is missing %@. Copy the full cookie from the platform's website.";
+"The Bilibili cookie is expired. Sign in to Bilibili again." = "The Bilibili cookie is expired. Sign in to Bilibili again.";

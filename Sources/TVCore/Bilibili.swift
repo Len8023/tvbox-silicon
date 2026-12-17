@@ -63,6 +63,15 @@ public struct BilibiliAccount: Codable, Equatable, Sendable {
         UserDefaults.standard.removeObject(forKey: defaultsKey)
     }
 
+    /// Whether a cookie is a live Bilibili login, per the nav endpoint. Used to warn
+    /// in the shared-cookie vault instead of silently sharing an expired SESSDATA.
+    public static func isLiveCookie(_ cookie: String) async -> Bool {
+        guard cookie.contains("SESSDATA="),
+              let nav = try? await BilibiliSigner.shared.json(URL(string: "https://api.bilibili.com/x/web-interface/nav")!, cookie: cookie),
+              let data = nav["data"]?.object else { return false }
+        return data["isLogin"] == .bool(true)
+    }
+
     /// Refreshes the name and membership shown in Settings; false when the login has expired.
     public mutating func refresh() async -> Bool {
         guard signedIn, let nav = try? await BilibiliSigner.shared.json(URL(string: "https://api.bilibili.com/x/web-interface/nav")!, cookie: cookie),

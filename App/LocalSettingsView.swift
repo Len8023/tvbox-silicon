@@ -5,6 +5,7 @@ import TVCore
 #if os(iOS)
 struct LocalSettingsView: View {
     @Environment(\.dynamicTypeSize) private var dynamicType
+    @Environment(\.localDockInset) private var dockInset
     private var columns: [GridItem] {
         dynamicType.isAccessibilitySize ? [GridItem(.flexible())] :
             [GridItem(.flexible()), GridItem(.flexible())]
@@ -32,6 +33,12 @@ struct LocalSettingsView: View {
             }
             .frame(maxWidth: Layout.settingsWidth).padding(16).frame(maxWidth: .infinity)
             .localSettingsTouchResponse()
+        }
+        // The floating dock overlays this root page; reserve its height in the safe
+        // area so the last card row is never trapped behind it. The scroll-inset
+        // observer alone cannot move content that barely fills the viewport.
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            Color.clear.frame(height: dockInset).allowsHitTesting(false)
         }
         .localGlassSettingsCanvas().navigationTitle("设置")
         .navigationBarTitleDisplayMode(.inline)

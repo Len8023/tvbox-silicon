@@ -17,6 +17,10 @@ public struct CloudDriveAccounts: Codable, Sendable {
     public var yidongCookie: String?
     /// 115 sign-in cookies, "UID=…; CID=…; SEID=…; KID=…"; older saves omit it.
     public var pan115Cookie: String?
+    /// Bilibili login cookies, as a shared cookie supplies them; older saves omit it.
+    /// The app's own Bilibili account stays in `BilibiliAccount`; this copy is what the
+    /// plugin accounts file carries so Node bundles can be offered the same sign-in.
+    public var bilibiliCookie: String?
     /// Xunlei's sign-in (`XunleiSignIn`), which CatPawOpen bundles take; older saves omit it.
     public var xunlei: XunleiAccount?
     /// Wex-family preferences a sign-in through the plugin's own code wrote (OwnDriveSignIn.java), which
@@ -49,6 +53,22 @@ public struct CloudDriveAccounts: Codable, Sendable {
         }
         if let cookie = offered["ucCookie"] as? String, cookie.contains("__pus="), ucCookie != cookie {
             ucCookie = cookie; changed = true
+        }
+        // UC's TV token pairs with its cookie: take it only alongside a UC cookie
+        // offer, so a stray token never attaches to a different account's cookie.
+        if offered["ucCookie"] is String,
+           let token = (offered["ucToken"] as? String) ?? (offered["uc_token"] as? String),
+           !token.isEmpty, ucToken != token {
+            ucToken = token; changed = true
+        }
+        if let cookie = offered["yidongCookie"] as? String,
+           cookie.contains("orches-c-token=") || cookie.contains("authorization="),
+           yidongCookie != cookie {
+            yidongCookie = cookie; changed = true
+        }
+        if let cookie = offered["bilibiliCookie"] as? String, cookie.contains("SESSDATA="),
+           bilibiliCookie != cookie {
+            bilibiliCookie = cookie; changed = true
         }
         if let token = offered["token"] as? String, token.count == 32, self.token != token {
             self.token = token; changed = true

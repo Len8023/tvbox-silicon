@@ -47,7 +47,7 @@ struct SharedCookieVaultView: View {
             if let notice { Label(notice, systemImage: "checkmark.circle.fill").font(.callout).foregroundStyle(.green) }
             if let error { Label(error, systemImage: "exclamationmark.triangle.fill").font(.callout).foregroundStyle(Brand.rose) }
         }
-        .task { reload(); await refreshQuarkRecord() }
+        .task { reload(); await refreshRecords() }
         .sheet(item: $editing) { record in
             SharedCookieEditorView(platform: record.platform, label: record.label, cookie: record.cookie,
                                    ucToken: record.ucToken ?? "", quarkTicket: record.quarkTicket ?? "") { label, cookie, token in
@@ -85,8 +85,15 @@ struct SharedCookieVaultView: View {
     /// and a "Mobile Ticket" tag when the Quark record also shares its ticket.
     private func subtitle(for record: SharedCookieRecord) -> String {
         var text = L10n.text("Saved") + " · " + record.updatedAt.formatted(date: .abbreviated, time: .omitted)
-        if record.platform == .uc, let token = record.ucToken, !token.isEmpty {
-            text += " · " + L10n.text("UC TV Token")
+        if !record.platform.isCompleteCookie(record.cookie) {
+            text += " · " + L10n.text("Incomplete Cookie")
+        }
+        if record.platform == .uc {
+            if let token = record.ucToken, !token.isEmpty {
+                text += " · " + L10n.text("UC TV Token")
+            } else {
+                text += " · " + L10n.text("No UC TV Token")
+            }
         }
         if record.platform == .quark {
             if let ticket = record.quarkTicket, !ticket.isEmpty {
@@ -94,6 +101,10 @@ struct SharedCookieVaultView: View {
             } else {
                 text += " · " + L10n.text("No Mobile Ticket")
             }
+        }
+        let missing = record.platform.missingCompanionFields(record.cookie)
+        if !missing.isEmpty {
+            text += " · " + L10n.text("Missing %@", missing.joined(separator: ", "))
         }
         return text
     }
@@ -131,29 +142,39 @@ struct SharedCookieVaultView: View {
     /// A saved Quark cookie goes stale as `__puus` rotates. Validate it and absorb the
     /// rotated session cookie whenever the vault is opened or saved, so sources sharing it
     /// do not keep answering HTTP 401. A rejected cookie is reported, not silently shared.
-    private func refreshQuarkRecord() async {
-        guard vault.sharingEnabled,
-              let index = vault.records.firstIndex(where: { $0.platform == .quark && $0.enabled }) else { return }
-        do {
-            let refreshed = try await CloudDriveQRLogin.refreshQuarkCookie(vault.records[index].cookie)
-            if refreshed != vault.records[index].cookie {
-                vault.records[index].cookie = refreshed
-                vault.records[index].updatedAt = Date()
-                try vault.save()
-                await SharedCookieStore.reloadPluginSessions()
+    /// The other platforms get the same treatment as far as their sign-ins allow: Bilibili
+    /// is checked live against its nav endpoint; UC, Baidu and China Mobile have no
+    /// refresh endpoint the app already trusts, so their records are checked for the
+    /// required login fields and missing companions are surfaced in the row subtitle.
+    private func refreshRecords() async {
+        guard vault.sharingEnabled else { return }
+        if let index = vault.records.firstIndex(where: { $0.platform == .quark && $0.enabled }) {
+            do {
+                let refreshed = try await CloudDriveQRLogin.refreshQuarkCookie(vault.records[index].cookie)
+                if refreshed != vault.records[index].cookie {
+                    vault.records[index].cookie = refreshed
+                    vault.records[index].updatedAt = Date()
+                    try vault.save()
+                    await SharedCookieStore.reloadPluginSessions()
+                }
+                if vault.records[index].quarkTicket?.isEmpty != false {
+                    notice = L10n.text("Quark cookie works, but it has no mobile ticket. Some sources also need the ticket from a Quark sign-in.")
+                }
+            } catch {
+                self.error = error.localizedDescription
             }
-            if vault.records[index].quarkTicket?.isEmpty != false {
-                notice = L10n.text("Quark cookie works, but it has no mobile ticket. Some sources also need the ticket from a Quark sign-in.")
-            }
-        } catch {
-            self.error = error.localizedDescription
+        }
+        if let record = vault.records.first(where: { $0.platform == .bilibili && $0.enabled }),
+           record.platform.isCompleteCookie(record.cookie),
+           !(await BilibiliAccount.isLiveCookie(record.cookie)) {
+            error = L10n.text("The Bilibili cookie is expired. Sign in to Bilibili again.")
         }
     }
     private func save() {
         saving = true; notice = nil; error = nil
         Task {
             defer { saving = false }
-            await refreshQuarkRecord()
+            await refreshRecords()
             do {
                 try vault.save()
                 await SharedCookieStore.reloadPluginSessions()
@@ -211,7 +232,12 @@ private struct SharedCookieEditorView: View {
                         SecureField(L10n.text("Quark Mobile Ticket (optional)"), text: $quarkTicket)
                     }
                 } footer: {
-                    if platform == .uc {
+                    if !cookie.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                       !platform.isCompleteCookie(cookie) {
+                        Text(L10n.text("This cookie is missing %@. Copy the full cookie from the platform's website.",
+                                       platform.requiredCookieFields.joined(separator: ", ")))
+                            .foregroundStyle(Brand.rose)
+                    } else if platform == .uc {
                         Text(L10n.text("Both the UC cookie and the UC TV token are shared. The token plays UC in original quality on subscriptions without premium."))
                     } else if platform == .quark {
                         Text(L10n.text("The Quark cookie and its mobile ticket are shared together. The ticket belongs to the cookie; a different cookie needs its own ticket."))
@@ -233,7 +259,7 @@ private struct SharedCookieEditorView: View {
                     Button(L10n.text("Save")) {
                         let second = (platform == .uc ? ucToken : quarkTicket).trimmingCharacters(in: .whitespacesAndNewlines)
                         onSave(label, cookie, (platform == .uc || platform == .quark) && !second.isEmpty ? second : nil)
-                    }.disabled(cookie.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    }.disabled(!platform.isCompleteCookie(cookie))
                 }
             }
         }

@@ -332,6 +332,15 @@ function sharedSignIns(accounts, layout) {
     const ucToken = String(accounts.ucToken || '').trim();
     if (ucToken) shares.push({ drive: 'ucToken', route: layout.tokenRoute, value: ucToken, body: value => layout.tokenBody(value, accounts), optional: true });
     if (ucToken && layout.tokenRoute === '/website/uc/token') shares.push({ drive: 'ucTokenTv', route: '/website/uc-tv/token', value: ucToken, body: value => ({ cookie: value }), optional: true });
+    // China Mobile and Bilibili ride the same credential addresses by analogy. No
+    // in-tree bundle is known to define them, so they are optional: a bundle without
+    // the address refuses and the established drives still pass, while a bundle that
+    // does take them gets the shared sign-in (and the 401 force re-push covers them).
+    // Script/JAR sources already receive both through the ext overlay and accounts file.
+    for (const [drive, key] of [['yidong', 'yidongCookie'], ['bilibili', 'bilibiliCookie']]) {
+        const value = String(accounts[key] || '').trim();
+        if (value) shares.push({ drive, route: layout.route(drive), value, body: layout.body, optional: true });
+    }
     return shares;
 }
 const accountWrites = new Map();

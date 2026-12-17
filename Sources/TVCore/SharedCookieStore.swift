@@ -73,6 +73,57 @@ public enum SharedCookiePlatform: String, CaseIterable, Codable, Sendable, Ident
         return nil
     }
 
+    /// The cookie fields that prove a pasted cookie is the platform's login cookie at all.
+    /// Saving without them silently shares a half credential every source then rejects,
+    /// so the vault editor refuses and the subscription scan skips such values.
+    public var requiredCookieFields: [String] {
+        switch self {
+        case .quark, .uc: ["__pus"]
+        case .baidu: ["BDUSS"]
+        case .yidong: ["orches-c-token"]
+        case .bilibili: ["SESSDATA"]
+        }
+    }
+
+    /// Whether a cookie carries this platform's required login fields with non-empty
+    /// values. China Mobile also accepts the authorization/jsessionid forms some
+    /// sign-ins produce instead of `orches-c-token` (MarcoMovie's flexible check).
+    public func isCompleteCookie(_ cookie: String) -> Bool {
+        let fields = Self.cookieFields(cookie)
+        if self == .yidong {
+            return ["orches-c-token", "authorization", "jsessionid"].contains { fields[$0]?.isEmpty == false }
+        }
+        return requiredCookieFields.allSatisfy { fields[$0]?.isEmpty == false }
+    }
+
+    /// Optional companion fields whose absence still plays on some sources but breaks
+    /// others; the vault surfaces these as warnings instead of refusing the save.
+    public var companionCookieFields: [String] {
+        switch self {
+        case .quark, .uc: ["__puus"]
+        case .baidu: ["STOKEN"]
+        case .yidong: []
+        case .bilibili: ["bili_jct", "DedeUserID"]
+        }
+    }
+
+    public func missingCompanionFields(_ cookie: String) -> [String] {
+        let fields = Self.cookieFields(cookie)
+        return companionCookieFields.filter { fields[$0]?.isEmpty != false }
+    }
+
+    static func cookieFields(_ cookie: String) -> [String: String] {
+        var fields: [String: String] = [:]
+        for part in cookie.split(separator: ";") {
+            let piece = part.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard let eq = piece.firstIndex(of: "=") else { continue }
+            let name = String(piece[..<eq]).trimmingCharacters(in: .whitespaces)
+            let value = String(piece[piece.index(after: eq)...]).trimmingCharacters(in: .whitespaces)
+            if !name.isEmpty, !value.isEmpty { fields[name] = value }
+        }
+        return fields
+    }
+
     private static func containsAny(_ text: String, _ words: [String]) -> Bool { words.contains { text.contains($0) } }
 
     /// Whether `word` appears as its own word: the characters beside the match must not be ASCII
@@ -246,10 +297,18 @@ public struct SharedCookieStore: Codable, Equatable, Sendable {
             effective.quarkCookie = cookie
             effective.quarkServiceTicket = quarkTicket() ?? (sameAccount ? accounts.quarkServiceTicket : nil)
         }
-        if let cookie = cookie(for: .uc) { effective.ucCookie = cookie }
-        if let token = ucToken() { effective.ucToken = token }
+        if let cookie = cookie(for: .uc) {
+            // Same pairing rule as Quark's ticket: the TV token belongs to the cookie's
+            // account. Keep the account's token only when the shared cookie is the same
+            // sign-in; a different account must not inherit another account's token.
+            let sameAccount = Self.quarkAccountIdentity(cookie) != nil
+                && Self.quarkAccountIdentity(cookie) == Self.quarkAccountIdentity(accounts.ucCookie)
+            effective.ucCookie = cookie
+            effective.ucToken = ucToken() ?? (sameAccount ? accounts.ucToken : "")
+        }
         if let cookie = cookie(for: .baidu) { effective.baiduCookie = cookie }
         if let cookie = cookie(for: .yidong) { effective.yidongCookie = cookie }
+        if let cookie = cookie(for: .bilibili) { effective.bilibiliCookie = cookie }
         return effective
     }
 
@@ -336,7 +395,7 @@ public struct SharedCookieStore: Codable, Equatable, Sendable {
         for (site, address) in sites {
             guard let platform = SharedCookiePlatform.matching(site: site),
                   found[platform] == nil, cookie(for: platform) == nil,
-                  let cookie = Self.cookie(in: site) else { continue }
+                  let cookie = Self.cookie(in: site), platform.isCompleteCookie(cookie) else { continue }
             var record = SharedCookieRecord(platform: platform,
                                             label: site.name.isEmpty ? nil : site.name,
                                             cookie: cookie,
