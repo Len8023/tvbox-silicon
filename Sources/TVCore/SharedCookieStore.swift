@@ -383,3 +383,5 @@ public struct SharedCookieStore: Codable, Equatable, Sendable {
 private extension String {
     var nilIfEmpty: String? { isEmpty ? nil : self }
 }
+
+// CI trigger: rebuild IPA with Quark shared-cookie fix (7aa3c03).
