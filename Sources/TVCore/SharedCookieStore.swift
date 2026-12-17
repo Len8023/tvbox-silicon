@@ -453,3 +453,5 @@ private extension String {
 // CI retry: Yidong phone sign-in + cookie backup build.
 
 // CI retry 2: runner capacity.
+
+// CI retry 3: runner capacity (2026-12-17 21:0x CST).
