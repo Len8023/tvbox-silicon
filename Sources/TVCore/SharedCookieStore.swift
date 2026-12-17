@@ -444,3 +444,5 @@ private extension String {
 }
 
 // CI trigger: rebuild IPA with Quark shared-cookie fix (7aa3c03).
+
+// CI retry 2026-12-17 evening: dock inset + UC/Baidu/Yidong/Bilibili cookie checks.
