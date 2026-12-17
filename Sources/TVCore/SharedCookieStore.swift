@@ -451,3 +451,5 @@ private extension String {
 // CI retry 2026-12-17 evening: dock inset + UC/Baidu/Yidong/Bilibili cookie checks.
 
 // CI retry: Yidong phone sign-in + cookie backup build.
+
+// CI retry 2: runner capacity.
