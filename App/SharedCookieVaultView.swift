@@ -16,6 +16,7 @@ struct SharedCookieVaultView: View {
     @State private var notice: String?
     @State private var error: String?
     @State private var saving = false
+    @State private var phoneSignIn = false
 
     var body: some View {
         SettingsPage(title: L10n.text("Shared Cookie Vault"), symbol: "key.fill") {
@@ -32,11 +33,18 @@ struct SharedCookieVaultView: View {
                     let record = vault.record(for: platform)
                     SettingsRow(symbol: symbol(for: platform), tint: tint(for: platform), title: platform.displayName,
                                 subtitle: record.map { subtitle(for: $0) } ?? L10n.text("Not Set")) {
+                        #if os(iOS)
+                        if platform == .yidong {
+                            // Phone-number sign-in on China Mobile's own page; the
+                            // cookie is captured into the vault automatically.
+                            Button(L10n.text("Phone Sign-In")) { phoneSignIn = true }.settingsButton(prominent: record == nil)
+                        }
+                        #endif
                         if let record {
                             Toggle("", isOn: binding(for: record)).labelsHidden().settingsSwitch()
                             Button(L10n.text("Edit")) { editing = record }.settingsButton()
                         } else {
-                            Button(L10n.text("Add")) { adding = platform }.settingsButton(prominent: true)
+                            Button(L10n.text("Add")) { adding = platform }.settingsButton(prominent: platform != .yidong)
                         }
                     }
                 }
@@ -71,6 +79,15 @@ struct SharedCookieVaultView: View {
                 adding = nil; save()
             } onDelete: { }
         }
+        #if os(iOS)
+        .sheet(isPresented: $phoneSignIn) {
+            WebSignInView(service: .yidong) {
+                reload()
+                notice = L10n.text("China Mobile cookie captured and shared.")
+                Task { await SharedCookieStore.reloadPluginSessions() }
+            }
+        }
+        #endif
         .sheet(isPresented: $scanning) {
             SharedCookieScanView(candidates: candidates) { candidate in
                 vault.records.removeAll { $0.platform == candidate.platform }

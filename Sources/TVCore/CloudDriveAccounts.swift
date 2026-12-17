@@ -62,7 +62,7 @@ public struct CloudDriveAccounts: Codable, Sendable {
             ucToken = token; changed = true
         }
         if let cookie = offered["yidongCookie"] as? String,
-           cookie.contains("orches-c-token=") || cookie.contains("authorization="),
+           SharedCookiePlatform.yidong.isCompleteCookie(cookie),
            yidongCookie != cookie {
             yidongCookie = cookie; changed = true
         }

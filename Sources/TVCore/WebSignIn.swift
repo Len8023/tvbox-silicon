@@ -4,7 +4,7 @@ import Foundation
 /// and iPad open the page in a private web view, and these read the sign-in it leaves behind: the
 /// account cookies, or Aliyun Drive's refresh token in the page's storage.
 public enum WebSignIn: String, Sendable, CaseIterable, Identifiable {
-    case bilibili, quark, uc, baidu, aliyun
+    case bilibili, quark, uc, baidu, aliyun, yidong
     public var id: String { rawValue }
 
     public enum Result: Sendable, Equatable {
@@ -20,6 +20,7 @@ public enum WebSignIn: String, Sendable, CaseIterable, Identifiable {
         case .uc: URL(string: "https://drive.uc.cn/")!
         case .baidu: URL(string: "https://wappass.baidu.com/passport/?login&tpl=netdisk&u=https%3A%2F%2Fpan.baidu.com%2Fwap%2Fhome")!
         case .aliyun: URL(string: "https://www.alipan.com/sign/in")!
+        case .yidong: URL(string: "https://yun.139.com/")!
         }
     }
 
@@ -27,7 +28,9 @@ public enum WebSignIn: String, Sendable, CaseIterable, Identifiable {
     /// text-message code or a password.
     public var userAgent: String? {
         switch self {
-        case .quark, .uc, .aliyun: Self.desktop
+        // China Mobile's desktop page signs in with a phone number and a texted code;
+        // phone browsers get sent to its app instead.
+        case .quark, .uc, .aliyun, .yidong: Self.desktop
         case .bilibili, .baidu: nil
         }
     }
@@ -38,13 +41,19 @@ public enum WebSignIn: String, Sendable, CaseIterable, Identifiable {
         switch self {
         case .quark: #"[class*="LoginComponent--modal--"]"#
         case .uc: ".login-component-modal"
-        case .bilibili, .baidu, .aliyun: nil
+        case .bilibili, .baidu, .aliyun, .yidong: nil
         }
     }
 
     /// The page's localStorage entry that holds the sign-in, for the hosts that keep it.
     public var storage: (key: String, hosts: [String])? {
-        self == .aliyun ? ("token", ["www.alipan.com", "www.aliyundrive.com"]) : nil
+        switch self {
+        case .aliyun: ("token", ["www.alipan.com", "www.aliyundrive.com"])
+        // China Mobile keeps its authorization token in a cookie, and some page
+        // versions mirror it in local storage; read both, cookies first.
+        case .yidong: ("authorization", ["yun.139.com"])
+        default: nil
+        }
     }
 
     /// Baidu issues the drive's STOKEN only when the drive asks for it: once BDUSS is set and STOKEN
@@ -68,6 +77,22 @@ public enum WebSignIn: String, Sendable, CaseIterable, Identifiable {
             let fields = Self.fields(cookies, domain: "baidu.com", preferring: "pan.baidu.com")
             guard fields["BDUSS"]?.isEmpty == false, fields["STOKEN"]?.isEmpty == false else { return nil }
             return .cookie(Self.join(fields, only: ["BDUSS", "STOKEN", "PTOKEN"]))
+        case .yidong:
+            // The full 139.com cookie header, as sources expect it: the current
+            // sign-in carries `authorization=Basic pc:<phone>:<token>`, older ones
+            // `ORCHES-C-TOKEN=…`. Either proves the phone sign-in finished; the
+            // account-only cookies the page sets before sign-in do not.
+            let fields = Self.fields(cookies, domain: "139.com", preferring: "yun.139.com")
+            let names = Set(fields.keys.map { $0.lowercased() })
+            if names.contains("authorization") || names.contains("orches-c-token") {
+                return .cookie(Self.join(fields))
+            }
+            if let stored {
+                let token = stored.trimmingCharacters(in: .whitespacesAndNewlines)
+                if token.hasPrefix("Basic pc:") { return .cookie("authorization=" + token) }
+                if token.hasPrefix("pc:") { return .cookie("authorization=Basic " + token) }
+            }
+            return nil
         case .aliyun:
             guard let data = stored?.data(using: .utf8), let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
                   let token = json["refresh_token"] as? String, !token.isEmpty else { return nil }
@@ -140,6 +165,14 @@ extension WebSignIn {
                 detail = " mobileTicket=\(accounts.quarkServiceTicket != nil)"
             case .uc: accounts.ucCookie = cookie
             case .baidu: accounts.baiduCookie = cookie
+            case .yidong:
+                accounts.yidongCookie = cookie
+                // The vault is where China Mobile's cookie is shared from, so the
+                // phone sign-in lands there too, enabled, replacing any pasted one.
+                var vault = (try? SharedCookieStore.load()) ?? SharedCookieStore()
+                vault.records.removeAll { $0.platform == .yidong }
+                vault.records.append(SharedCookieRecord(platform: .yidong, cookie: cookie))
+                try vault.save()
             case .bilibili, .aliyun: break
             }
             try accounts.save()

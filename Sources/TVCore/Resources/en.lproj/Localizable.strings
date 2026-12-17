@@ -1823,3 +1823,7 @@
 "Missing %@" = "Missing %@";
 "This cookie is missing %@. Copy the full cookie from the platform's website." = "This cookie is missing %@. Copy the full cookie from the platform's website.";
 "The Bilibili cookie is expired. Sign in to Bilibili again." = "The Bilibili cookie is expired. Sign in to Bilibili again.";
+
+"Phone Sign-In" = "Phone Sign-In";
+
+"China Mobile cookie captured and shared." = "China Mobile cookie captured and shared.";

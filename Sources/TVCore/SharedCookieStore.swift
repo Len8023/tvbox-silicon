@@ -80,7 +80,7 @@ public enum SharedCookiePlatform: String, CaseIterable, Codable, Sendable, Ident
         switch self {
         case .quark, .uc: ["__pus"]
         case .baidu: ["BDUSS"]
-        case .yidong: ["orches-c-token"]
+        case .yidong: ["authorization / orches-c-token"]
         case .bilibili: ["SESSDATA"]
         }
     }
@@ -91,7 +91,10 @@ public enum SharedCookiePlatform: String, CaseIterable, Codable, Sendable, Ident
     public func isCompleteCookie(_ cookie: String) -> Bool {
         let fields = Self.cookieFields(cookie)
         if self == .yidong {
-            return ["orches-c-token", "authorization", "jsessionid"].contains { fields[$0]?.isEmpty == false }
+            // Cookie names arrive in either case (`authorization` from the current
+            // phone sign-in, `ORCHES-C-TOKEN` from older ones).
+            let names = Set(fields.keys.map { $0.lowercased() })
+            return ["orches-c-token", "authorization", "jsessionid"].contains { names.contains($0) }
         }
         return requiredCookieFields.allSatisfy { fields[$0]?.isEmpty == false }
     }

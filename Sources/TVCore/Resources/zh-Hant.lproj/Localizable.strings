@@ -1823,3 +1823,7 @@
 "Missing %@" = "缺少 %@";
 "This cookie is missing %@. Copy the full cookie from the platform's website." = "這個 Cookie 缺少 %@，請從該平台網站複製完整的 Cookie。";
 "The Bilibili cookie is expired. Sign in to Bilibili again." = "哔哩哔哩 Cookie 已失效，請重新登入哔哩哔哩。";
+
+"Phone Sign-In" = "手機號登入";
+
+"China Mobile cookie captured and shared." = "移動雲盤 Cookie 已自動擷取並共享。";
