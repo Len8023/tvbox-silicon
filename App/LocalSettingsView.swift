@@ -140,3 +140,5 @@ private struct LocalDataSettingsView: View {
     }
 }
 #endif
+
+// CI retry: previous run was cancelled by the runner.
